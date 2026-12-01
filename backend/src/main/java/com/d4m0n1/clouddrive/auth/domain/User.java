@@ -125,4 +125,13 @@ public class User {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void confirmEmail(Instant confirmedAt) {
+        Objects.requireNonNull(confirmedAt);
+        if (emailConfirmedAt != null) {
+            throw new IllegalStateException("Email is already confirmed");
+        }
+        this.emailConfirmedAt = confirmedAt;
+        this.updatedAt = confirmedAt;
+    }
 }
