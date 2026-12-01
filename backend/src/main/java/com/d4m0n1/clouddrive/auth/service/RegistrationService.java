@@ -22,16 +22,19 @@ public class RegistrationService {
     private final EmailBlacklistRepository emailBlacklist;
     private final PasswordEncoder passwordEncoder;
     private final QuotaProperties quota;
+    private final EmailConfirmationService emailConfirmation;
 
     public RegistrationService(
             UserRepository users,
             EmailBlacklistRepository emailBlacklist,
             PasswordEncoder passwordEncoder,
-            QuotaProperties quota) {
+            QuotaProperties quota,
+            EmailConfirmationService emailConfirmation) {
         this.users = users;
         this.emailBlacklist = emailBlacklist;
         this.passwordEncoder = passwordEncoder;
         this.quota = quota;
+        this.emailConfirmation = emailConfirmation;
     }
 
     @Transactional
@@ -75,6 +78,7 @@ public class RegistrationService {
             throw ex;
         }
 
+        emailConfirmation.issueAndSend(user);
         return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
     }
 }

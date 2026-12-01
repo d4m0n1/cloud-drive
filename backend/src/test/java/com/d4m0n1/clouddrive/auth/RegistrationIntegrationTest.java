@@ -6,10 +6,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.d4m0n1.clouddrive.MailTestConfiguration;
 import com.d4m0n1.clouddrive.TestcontainersConfiguration;
 import com.d4m0n1.clouddrive.auth.domain.EmailBlacklistEntry;
 import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.EmailBlacklistRepository;
+import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import java.time.Instant;
 import java.util.UUID;
@@ -24,7 +26,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, MailTestConfiguration.class})
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -40,10 +42,14 @@ class RegistrationIntegrationTest {
     private EmailBlacklistRepository emailBlacklist;
 
     @Autowired
+    private EmailTokenRepository tokens;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void clearData() {
+        tokens.deleteAll();
         users.deleteAll();
         emailBlacklist.deleteAll();
     }

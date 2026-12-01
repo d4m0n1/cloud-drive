@@ -1,0 +1,138 @@
+package com.d4m0n1.clouddrive.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.d4m0n1.clouddrive.MailTestConfiguration;
+import com.d4m0n1.clouddrive.MailTestConfiguration.RecordingMailClient;
+import com.d4m0n1.clouddrive.TestcontainersConfiguration;
+import com.d4m0n1.clouddrive.auth.domain.User;
+import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
+import com.d4m0n1.clouddrive.auth.repository.UserRepository;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+@Import({TestcontainersConfiguration.class, MailTestConfiguration.class})
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class EmailConfirmationIntegrationTest {
+
+    private static final Pattern TOKEN_PATTERN = Pattern.compile("/confirm#token=([A-Za-z0-9_-]+)");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private EmailTokenRepository tokens;
+
+    @Autowired
+    private RecordingMailClient mailClient;
+
+    @BeforeEach
+    void clearData() {
+        tokens.deleteAll();
+        users.deleteAll();
+        mailClient.clear();
+    }
+
+    @Test
+    void registrationSendsConfirmationEmail() throws Exception {
+        register("damir@example.com", "Damir");
+
+        assertThat(mailClient.size()).isEqualTo(1);
+        assertThat(mailClient.lastMessage().to()).isEqualTo("damir@example.com");
+        assertThat(mailClient.lastMessage().subject()).isEqualTo("Confirm your email");
+        assertThat(mailClient.lastMessage().textBody()).contains("http://localhost:5173/confirm#token=");
+        assertThat(tokens.count()).isEqualTo(1);
+    }
+
+    @Test
+    void confirmsEmailWithTokenFromMail() throws Exception {
+        register("damir@example.com", "Damir");
+        String token = extractToken(mailClient.lastMessage().textBody());
+
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "%s" }
+                                """.formatted(token)))
+                .andExpect(status().isNoContent());
+
+        User user = users.findAll().getFirst();
+        assertThat(user.getEmailConfirmedAt()).isNotNull();
+        assertThat(tokens.count()).isZero();
+    }
+
+    @Test
+    void rejectsInvalidToken() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "not-a-real-token" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Invalid or expired confirmation link"));
+    }
+
+    @Test
+    void rejectsSecondConfirmation() throws Exception {
+        register("damir@example.com", "Damir");
+        String token = extractToken(mailClient.lastMessage().textBody());
+
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "%s" }
+                                """.formatted(token)))
+                .andExpect(status().isNoContent());
+
+        // Token is deleted after use; a second attempt with the same token is invalid.
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "%s" }
+                                """.formatted(token)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Invalid or expired confirmation link"));
+    }
+
+    private void register(String email, String nickname) throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "nickname": "%s",
+                                  "password": "correct-horse"
+                                }
+                                """.formatted(email, nickname)))
+                .andExpect(status().isCreated());
+    }
+
+    private static String extractToken(String body) {
+        Matcher matcher = TOKEN_PATTERN.matcher(body);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group(1);
+    }
+}
