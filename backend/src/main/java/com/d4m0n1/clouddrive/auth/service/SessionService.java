@@ -7,11 +7,15 @@ import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.auth.security.SessionCookieService;
 import com.d4m0n1.clouddrive.auth.security.UserPrincipal;
 import com.d4m0n1.clouddrive.auth.web.ClientRequestInfo;
+import com.d4m0n1.clouddrive.auth.web.SessionResponse;
 import com.d4m0n1.clouddrive.common.SessionProperties;
+import com.d4m0n1.clouddrive.common.web.ApiException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,6 +83,34 @@ public class SessionService {
         }
 
         return Optional.of(UserPrincipal.from(user.get(), session.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SessionResponse> listSessions(UUID userId, UUID currentSessionId) {
+        Instant now = Instant.now();
+        return sessions.findByUserIdOrderByLastSeenAtDesc(userId).stream()
+                .filter(session -> session.getExpiresAt().isAfter(now))
+                .map(session -> new SessionResponse(
+                        session.getId(),
+                        session.getIp(),
+                        session.getUserAgent(),
+                        session.getCreatedAt(),
+                        session.getLastSeenAt(),
+                        session.getId().equals(currentSessionId)))
+                .toList();
+    }
+
+    @Transactional
+    public void revokeSession(
+            UUID userId, UUID currentSessionId, UUID sessionId, HttpServletResponse response) {
+        Session session = sessions.findById(sessionId)
+                .filter(found -> found.getUserId().equals(userId))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Session not found"));
+
+        sessions.delete(session);
+        if (session.getId().equals(currentSessionId)) {
+            cookies.clear(response);
+        }
     }
 
     @Transactional
