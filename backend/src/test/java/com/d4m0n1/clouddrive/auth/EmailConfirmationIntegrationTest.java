@@ -11,6 +11,7 @@ import com.d4m0n1.clouddrive.MailTestConfiguration.RecordingMailClient;
 import com.d4m0n1.clouddrive.TestcontainersConfiguration;
 import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
+import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,11 +43,15 @@ class EmailConfirmationIntegrationTest {
     private EmailTokenRepository tokens;
 
     @Autowired
+    private SessionRepository sessions;
+
+    @Autowired
     private RecordingMailClient mailClient;
 
     @BeforeEach
     void clearData() {
         tokens.deleteAll();
+        sessions.deleteAll();
         users.deleteAll();
         mailClient.clear();
     }

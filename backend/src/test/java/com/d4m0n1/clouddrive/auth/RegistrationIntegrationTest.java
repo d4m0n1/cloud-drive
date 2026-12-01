@@ -12,6 +12,7 @@ import com.d4m0n1.clouddrive.auth.domain.EmailBlacklistEntry;
 import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.EmailBlacklistRepository;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
+import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import java.time.Instant;
 import java.util.UUID;
@@ -45,11 +46,15 @@ class RegistrationIntegrationTest {
     private EmailTokenRepository tokens;
 
     @Autowired
+    private SessionRepository sessions;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void clearData() {
         tokens.deleteAll();
+        sessions.deleteAll();
         users.deleteAll();
         emailBlacklist.deleteAll();
     }

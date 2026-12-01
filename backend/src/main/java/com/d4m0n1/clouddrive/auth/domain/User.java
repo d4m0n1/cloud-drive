@@ -134,4 +134,14 @@ public class User {
         this.emailConfirmedAt = confirmedAt;
         this.updatedAt = confirmedAt;
     }
+
+    public void block(Instant until, String reason, Instant now) {
+        this.blockedUntil = Objects.requireNonNull(until);
+        this.blockReason = Objects.requireNonNull(reason);
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
+    public boolean isBlocked(Instant now) {
+        return blockedUntil != null && blockedUntil.isAfter(now);
+    }
 }

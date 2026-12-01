@@ -3,10 +3,12 @@ package com.d4m0n1.clouddrive.auth.service;
 import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.EmailBlacklistRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
+import com.d4m0n1.clouddrive.auth.web.ClientRequestInfo;
 import com.d4m0n1.clouddrive.auth.web.RegisterRequest;
 import com.d4m0n1.clouddrive.auth.web.RegisterResponse;
 import com.d4m0n1.clouddrive.common.QuotaProperties;
 import com.d4m0n1.clouddrive.common.web.ApiException;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,22 +25,28 @@ public class RegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final QuotaProperties quota;
     private final EmailConfirmationService emailConfirmation;
+    private final SessionService sessions;
 
     public RegistrationService(
             UserRepository users,
             EmailBlacklistRepository emailBlacklist,
             PasswordEncoder passwordEncoder,
             QuotaProperties quota,
-            EmailConfirmationService emailConfirmation) {
+            EmailConfirmationService emailConfirmation,
+            SessionService sessions) {
         this.users = users;
         this.emailBlacklist = emailBlacklist;
         this.passwordEncoder = passwordEncoder;
         this.quota = quota;
         this.emailConfirmation = emailConfirmation;
+        this.sessions = sessions;
     }
 
     @Transactional
-    public RegisterResponse register(RegisterRequest request) {
+    public RegisterResponse register(
+            RegisterRequest request,
+            ClientRequestInfo client,
+            HttpServletResponse response) {
         String email = request.email();
         String nickname = request.nickname();
         String password = request.password();
@@ -79,6 +87,7 @@ public class RegistrationService {
         }
 
         emailConfirmation.issueAndSend(user);
+        sessions.startSession(user, client, response);
         return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
     }
 }
