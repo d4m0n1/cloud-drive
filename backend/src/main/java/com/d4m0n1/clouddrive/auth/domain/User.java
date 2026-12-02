@@ -135,6 +135,11 @@ public class User {
         this.updatedAt = confirmedAt;
     }
 
+    public void changePassword(String passwordHash, Instant now) {
+        this.passwordHash = Objects.requireNonNull(passwordHash);
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
     public void block(Instant until, String reason, Instant now) {
         this.blockedUntil = Objects.requireNonNull(until);
         this.blockReason = Objects.requireNonNull(reason);

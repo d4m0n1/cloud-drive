@@ -52,6 +52,8 @@ class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/confirm-email",
+                                "/api/v1/auth/forgot-password",
+                                "/api/v1/auth/reset-password",
                                 "/api/v1/auth/login")
                         .permitAll()
                         .anyRequest().authenticated())
