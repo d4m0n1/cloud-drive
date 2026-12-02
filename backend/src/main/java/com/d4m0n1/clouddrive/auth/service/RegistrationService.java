@@ -7,6 +7,8 @@ import com.d4m0n1.clouddrive.auth.web.ClientRequestInfo;
 import com.d4m0n1.clouddrive.auth.web.RegisterRequest;
 import com.d4m0n1.clouddrive.auth.web.RegisterResponse;
 import com.d4m0n1.clouddrive.common.QuotaProperties;
+import com.d4m0n1.clouddrive.common.RateLimitProperties;
+import com.d4m0n1.clouddrive.common.ratelimit.RateLimitService;
 import com.d4m0n1.clouddrive.common.web.ApiException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
@@ -26,6 +28,8 @@ public class RegistrationService {
     private final QuotaProperties quota;
     private final EmailConfirmationService emailConfirmation;
     private final SessionService sessions;
+    private final RateLimitService rateLimits;
+    private final RateLimitProperties rateLimitProperties;
 
     public RegistrationService(
             UserRepository users,
@@ -33,13 +37,17 @@ public class RegistrationService {
             PasswordEncoder passwordEncoder,
             QuotaProperties quota,
             EmailConfirmationService emailConfirmation,
-            SessionService sessions) {
+            SessionService sessions,
+            RateLimitService rateLimits,
+            RateLimitProperties rateLimitProperties) {
         this.users = users;
         this.emailBlacklist = emailBlacklist;
         this.passwordEncoder = passwordEncoder;
         this.quota = quota;
         this.emailConfirmation = emailConfirmation;
         this.sessions = sessions;
+        this.rateLimits = rateLimits;
+        this.rateLimitProperties = rateLimitProperties;
     }
 
     @Transactional
@@ -47,6 +55,14 @@ public class RegistrationService {
             RegisterRequest request,
             ClientRequestInfo client,
             HttpServletResponse response) {
+        if (rateLimitProperties.enabled()) {
+            RateLimitProperties.Registration registration = rateLimitProperties.registration();
+            rateLimits.consumeOrThrow(new RateLimitService.Limit(
+                    "registration:ip:" + client.ip(),
+                    registration.perIp(),
+                    registration.ipWindow()));
+        }
+
         String email = request.email();
         String nickname = request.nickname();
         String password = request.password();

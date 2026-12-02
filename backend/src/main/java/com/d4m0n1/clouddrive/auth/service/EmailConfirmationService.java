@@ -31,6 +31,7 @@ public class EmailConfirmationService {
     private final AppProperties app;
     private final TokenProperties tokenProperties;
     private final RateLimitService rateLimits;
+    private final RateLimitProperties rateLimitProperties;
     private final RateLimitProperties.EmailResend resendLimits;
 
     public EmailConfirmationService(
@@ -47,6 +48,7 @@ public class EmailConfirmationService {
         this.app = app;
         this.tokenProperties = tokenProperties;
         this.rateLimits = rateLimits;
+        this.rateLimitProperties = rateLimitProperties;
         this.resendLimits = rateLimitProperties.emailResend();
     }
 
@@ -101,15 +103,17 @@ public class EmailConfirmationService {
             throw new ApiException(HttpStatus.CONFLICT, "Email already confirmed");
         }
 
-        rateLimits.consumeOrThrow(List.of(
-                new RateLimitService.Limit(
-                        "email-resend:minute:" + userId,
-                        resendLimits.perMinute(),
-                        resendLimits.minuteWindow()),
-                new RateLimitService.Limit(
-                        "email-resend:hour:" + userId,
-                        resendLimits.perHour(),
-                        resendLimits.hourWindow())));
+        if (rateLimitProperties.enabled()) {
+            rateLimits.consumeOrThrow(List.of(
+                    new RateLimitService.Limit(
+                            "email-resend:minute:" + userId,
+                            resendLimits.perMinute(),
+                            resendLimits.minuteWindow()),
+                    new RateLimitService.Limit(
+                            "email-resend:hour:" + userId,
+                            resendLimits.perHour(),
+                            resendLimits.hourWindow())));
+        }
 
         issueAndSend(user);
     }

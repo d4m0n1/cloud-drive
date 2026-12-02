@@ -30,7 +30,12 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 @Import({TestcontainersConfiguration.class, MailTestConfiguration.class})
-@SpringBootTest
+@SpringBootTest(properties = {
+        "cloud-drive.rate-limits.enabled=true",
+        "cloud-drive.rate-limits.registration.per-ip=1000",
+        "cloud-drive.rate-limits.sign-in.per-ip=1000",
+        "cloud-drive.rate-limits.sign-in.failures-before-backoff=1000"
+})
 @AutoConfigureMockMvc
 @Transactional
 class EmailConfirmationIntegrationTest {
