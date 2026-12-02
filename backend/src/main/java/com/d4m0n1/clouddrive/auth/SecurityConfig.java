@@ -54,6 +54,9 @@ class SecurityConfig {
                                 "/api/v1/auth/confirm-email",
                                 "/api/v1/auth/forgot-password",
                                 "/api/v1/auth/reset-password",
+                                "/api/v1/auth/confirm-password-change",
+                                "/api/v1/auth/confirm-email-change",
+                                "/api/v1/auth/confirm-account-deletion",
                                 "/api/v1/auth/login")
                         .permitAll()
                         .anyRequest().authenticated())

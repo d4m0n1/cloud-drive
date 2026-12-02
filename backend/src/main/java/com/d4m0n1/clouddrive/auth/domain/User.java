@@ -140,6 +140,17 @@ public class User {
         this.updatedAt = Objects.requireNonNull(now);
     }
 
+    public void changeEmail(String email, Instant now) {
+        this.email = Objects.requireNonNull(email);
+        this.emailConfirmedAt = now;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
+    public void changeNickname(String nickname, Instant now) {
+        this.nickname = Objects.requireNonNull(nickname);
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
     public void block(Instant until, String reason, Instant now) {
         this.blockedUntil = Objects.requireNonNull(until);
         this.blockReason = Objects.requireNonNull(reason);

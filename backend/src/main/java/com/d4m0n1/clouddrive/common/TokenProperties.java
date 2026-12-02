@@ -9,5 +9,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "cloud-drive.tokens")
 public record TokenProperties(
         @NotNull Duration emailConfirmationTtl,
-        @NotNull Duration passwordResetTtl) {
+        @NotNull Duration passwordResetTtl,
+        @NotNull Duration accountActionTtl) {
 }
