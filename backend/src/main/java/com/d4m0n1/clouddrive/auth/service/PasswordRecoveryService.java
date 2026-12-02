@@ -38,6 +38,7 @@ public class PasswordRecoveryService {
     private final AppProperties app;
     private final TokenProperties tokenProperties;
     private final RateLimitService rateLimits;
+    private final RateLimitProperties rateLimitProperties;
     private final RateLimitProperties.PasswordRecovery recoveryLimits;
 
     public PasswordRecoveryService(
@@ -58,21 +59,24 @@ public class PasswordRecoveryService {
         this.app = app;
         this.tokenProperties = tokenProperties;
         this.rateLimits = rateLimits;
+        this.rateLimitProperties = rateLimitProperties;
         this.recoveryLimits = rateLimitProperties.passwordRecovery();
     }
 
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request, ClientRequestInfo client) {
         String email = request.email();
-        rateLimits.consumeOrThrow(List.of(
-                new RateLimitService.Limit(
-                        "password-recovery:email:" + email,
-                        recoveryLimits.perEmail(),
-                        recoveryLimits.window()),
-                new RateLimitService.Limit(
-                        "password-recovery:ip:" + client.ip(),
-                        recoveryLimits.perIp(),
-                        recoveryLimits.window())));
+        if (rateLimitProperties.enabled()) {
+            rateLimits.consumeOrThrow(List.of(
+                    new RateLimitService.Limit(
+                            "password-recovery:email:" + email,
+                            recoveryLimits.perEmail(),
+                            recoveryLimits.window()),
+                    new RateLimitService.Limit(
+                            "password-recovery:ip:" + client.ip(),
+                            recoveryLimits.perIp(),
+                            recoveryLimits.window())));
+        }
 
         Optional<User> found = users.findByEmail(email);
         if (found.isEmpty()) {

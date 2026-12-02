@@ -50,7 +50,7 @@ public class RateLimitService {
         }
     }
 
-    private static ApiException tooManyRequests(Duration retryAfter) {
+    public static ApiException tooManyRequests(Duration retryAfter) {
         long seconds = Math.max(1, retryAfter.toSeconds());
         ApiException exception = new ApiException(
                 HttpStatus.TOO_MANY_REQUESTS,

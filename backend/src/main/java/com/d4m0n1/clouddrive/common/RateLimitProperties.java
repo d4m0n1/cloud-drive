@@ -9,8 +9,11 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "cloud-drive.rate-limits")
 public record RateLimitProperties(
+        boolean enabled,
         @NotNull EmailResend emailResend,
-        @NotNull PasswordRecovery passwordRecovery) {
+        @NotNull PasswordRecovery passwordRecovery,
+        @NotNull SignIn signIn,
+        @NotNull Registration registration) {
 
     public record EmailResend(
             @Min(1) int perMinute,
@@ -23,5 +26,18 @@ public record RateLimitProperties(
             @Min(1) int perEmail,
             @Min(1) int perIp,
             @NotNull Duration window) {
+    }
+
+    public record SignIn(
+            @Min(1) int perIp,
+            @NotNull Duration ipWindow,
+            @Min(1) int failuresBeforeBackoff,
+            @NotNull Duration initialBackoff,
+            @NotNull Duration maxBackoff) {
+    }
+
+    public record Registration(
+            @Min(1) int perIp,
+            @NotNull Duration ipWindow) {
     }
 }
