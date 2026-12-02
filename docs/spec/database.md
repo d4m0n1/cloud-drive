@@ -2,12 +2,14 @@
 
 PostgreSQL 18. The schema is changed only by Flyway migrations. This document describes the tables and the reasons for the main decisions. Business rules are in [functional.md](functional.md), limits in [limits.md](limits.md).
 
+See functional.md **Scope**. Tables marked **later** are design notes only — do not add Flyway migrations for them until those features are requested.
+
 ## Conventions
 
 - Names are `snake_case`, table names are plural.
 - Columns are `NOT NULL` unless marked `null` in the tables below.
-- Entities visible in the API have `uuid` primary keys, generated in the application as UUIDv7. A v7 UUID starts with a timestamp, so new rows go to the end of the index instead of random pages. Internal append-only tables (`activity_log`, `storage_deletions`) use `bigint generated always as identity`.
-- Time is `timestamptz`. Sizes are `bigint` bytes. Money is `bigint` kopecks.
+- Entities visible in the API have `uuid` primary keys, generated in the application as UUIDv7. A v7 UUID starts with a timestamp, so new rows go to the end of the index instead of random pages. Internal append-only tables (`storage_deletions`; later also `activity_log`) use `bigint generated always as identity`.
+- Time is `timestamptz`. Sizes are `bigint` bytes. Money is `bigint` kopecks (needed only when billing is added).
 - Enumerations are `text` with a `CHECK` constraint, not PostgreSQL `enum` types. Values are easier to change in migrations, and they map directly to `@Enumerated(EnumType.STRING)`.
 - The database enforces structural rules: `NOT NULL`, foreign keys, uniqueness, consistency between columns. Configurable limits from limits.md (lengths, counts, durations) are checked only in the application, so changing them does not need a migration.
 - Constraints and indexes have explicit names with prefixes `pk_`, `fk_`, `uq_`, `ck_`, `ix_`. The application maps the name of a violated constraint to a business error, for example `uq_nodes_parent_name` to a name conflict.
@@ -32,18 +34,17 @@ erDiagram
     nodes ||--o| public_links : "shared by"
     nodes ||--o{ access_grants : "shared by"
     users |o--o{ access_grants : receives
-    users |o--o{ purchases : buys
 ```
 
-Tables without foreign keys: `email_blacklist`, `storage_deletions`, `activity_log`.
+Tables without foreign keys: `email_blacklist`, `storage_deletions`.
 
 | Module | Tables |
 |---|---|
 | auth | `users`, `email_blacklist`, `email_tokens`, `sessions` |
 | files | `nodes`, `uploads`, `storage_deletions` |
 | sharing | `public_links`, `access_grants` |
-| billing | `purchases` |
-| common | `activity_log` |
+| billing (later) | `purchases` |
+| common (later) | `activity_log` |
 
 ## Tables
 
@@ -60,7 +61,7 @@ Tables without foreign keys: `email_blacklist`, `storage_deletions`, `activity_l
 | `email_confirmed_at` | `timestamptz` null | null means not confirmed |
 | `blocked_until` | `timestamptz` null | |
 | `block_reason` | `text` null | |
-| `base_quota_bytes` | `bigint` | free quota; copied from configuration at registration, changed by an admin |
+| `base_quota_bytes` | `bigint` | free quota; copied from configuration at registration (later: changed by an admin) |
 | `used_bytes` | `bigint` | sum of `nodes.size_bytes` of the user; default 0 |
 | `created_at` | `timestamptz` | |
 | `updated_at` | `timestamptz` | |
@@ -159,7 +160,7 @@ Files and folders.
 - `ix_nodes_owner` on `owner_id`: search, account deletion.
 - `ix_nodes_trash` on `(owner_id, trashed_at)` where `trashed_at is not null`: trash list, trash retention.
 - `ix_nodes_trashed_from` on `trashed_from_id` where `trashed_from_id is not null`.
-- `ix_nodes_recent_files` on `created_at` where `type = 'FILE'`: recent uploads in the admin panel.
+- `ix_nodes_recent_files` on `created_at` where `type = 'FILE'`: useful for listing recent uploads (later: admin panel).
 
 `storage_key` is a random UUID, separate from `id`. The key format can change later (for example, get a prefix) without changing IDs.
 
@@ -233,7 +234,9 @@ The token is stored as is, not as a hash: the owner must be able to see and copy
 
 Access by email to a confirmed account is stored with `grantee_id` at once. Otherwise the row waits with `grantee_email`. When a user confirms an email (at registration or on email change), waiting rows for it get `grantee_id`, and `grantee_email` and `expires_at` become null. If the user already has access to the same object, the waiting row is deleted.
 
-### purchases
+### purchases — later
+
+Do not create this table until billing is requested. Design sketch:
 
 | Column | Type | Notes |
 |---|---|---|
@@ -266,7 +269,9 @@ A payment notification is applied with `UPDATE ... SET status = 'PAID' ... WHERE
 
 Renewal rules are not defined yet. The schema allows several purchases of the same plan with consecutive periods.
 
-### activity_log
+### activity_log — later
+
+Do not create this table until admin / activity log features are requested. Design sketch:
 
 | Column | Type | Notes |
 |---|---|---|
@@ -334,14 +339,14 @@ Uploads are a separate table, so `nodes` holds only real objects, and no query h
 - **Upload URL issued.** One transaction: lock the user row, check the quota and the number of concurrent uploads, insert an `uploads` row. The row is the reservation.
 - **Upload completed.** Check the object size in S3. Then one transaction: lock the user row, check that the target folder is still active, insert a `nodes` row with a free name, delete the `uploads` row, add the size to `used_bytes`. If a check fails, the `uploads` row is deleted and the key goes to `storage_deletions`.
 
-Quota formulas:
+Quota formulas (current product):
 
 - reserved = sum of `uploads.size_bytes` of the user (at most 3 rows);
-- total quota = `base_quota_bytes` + sum of `size_bytes` of `PAID` purchases with `starts_at <= now() < ends_at`;
+- total quota = `base_quota_bytes` (fixed free quota from configuration);
 - an upload is allowed if `used_bytes + reserved + new size <= total quota`;
 - the quota is exceeded if `used_bytes > total quota`.
 
-The total quota and the quota-exceeded mode are not stored: they change with time when a plan ends.
+**Later (billing):** total quota = `base_quota_bytes` + sum of `size_bytes` of `PAID` purchases with `starts_at <= now() < ends_at`. The total is still not stored as a column; it can change when a plan ends.
 
 `used_bytes` is a stored copy of `sum(nodes.size_bytes)`. Summing for every page (the quota bar is always visible) would cost more. It is changed in the same transaction as the `nodes` rows, and an integration test checks that it equals the sum.
 
@@ -363,17 +368,17 @@ Name uniqueness is also guaranteed by the unique index.
 
 S3 and PostgreSQL cannot share a transaction. So the transaction that deletes `nodes` or `uploads` rows also inserts their storage keys into `storage_deletions`. On commit, the rows are gone, the quota is freed and the keys are saved. On rollback, nothing changes. A key cannot be lost.
 
-A background job takes due rows with `FOR UPDATE SKIP LOCKED`, deletes the objects from S3 and deletes the rows. S3 `DeleteObject` succeeds for a missing key, so a retry is safe. On error, the job increases `attempts`, moves `next_attempt_at` with a growing delay and saves `last_error`. The admin is alerted about rows with many attempts.
+A background job takes due rows with `FOR UPDATE SKIP LOCKED`, deletes the objects from S3 and deletes the rows. S3 `DeleteObject` succeeds for a missing key, so a retry is safe. On error, the job increases `attempts`, moves `next_attempt_at` with a growing delay and saves `last_error`. **Later:** alert an admin about rows with many attempts.
 
-The trade-off: the quota is freed before the object is physically deleted. Deletion from S3 rarely fails, and stuck rows are visible to the admin.
+The trade-off: the quota is freed before the object is physically deleted. Deletion from S3 rarely fails; stuck rows can be inspected in the database (later: admin UI).
 
 The queue is used for permanent deletion, trash retention, account deletion and removed uploads.
 
 ### Account deletion
 
-One transaction: lock the user row, insert the keys of all files and uploads of the user into `storage_deletions`, delete the `users` row. Cascades delete `nodes`, `uploads`, `sessions`, `email_tokens`, `access_grants` (received by the user and on the user's objects) and `public_links`. `purchases.user_id` becomes null, `activity_log` is not changed. The email and the nickname are free immediately.
+One transaction: lock the user row, insert the keys of all files and uploads of the user into `storage_deletions`, delete the `users` row. Cascades delete `nodes`, `uploads`, `sessions`, `email_tokens`, `access_grants` (received by the user and on the user's objects) and `public_links`. The email and the nickname are free immediately.
 
-The same procedure is used for deletion by the user, for unconfirmed accounts and for deletion by an admin. In the last case, the email is added to `email_blacklist` in the same transaction.
+The same procedure is used for deletion by the user and for unconfirmed accounts. **Later:** deletion by an admin also blacklists the email in the same transaction; if `purchases` / `activity_log` exist, `purchases.user_id` becomes null and `activity_log` is left unchanged.
 
 ### Access checks
 
@@ -398,8 +403,8 @@ Because access is computed, moving an object out of a shared folder removes acce
 | Expired tokens | deletes `email_tokens` past `expires_at` |
 | Expired sessions | deletes `sessions` past `expires_at` |
 | Waiting access | deletes `access_grants` past `expires_at` |
-| Plan reminders | sends reminders for plans ending soon, sets `reminder_sent_at` |
-| Log retention | deletes `activity_log` rows older than the retention period |
+| Plan reminders (later) | sends reminders for plans ending soon, sets `reminder_sent_at` |
+| Log retention (later) | deletes `activity_log` rows older than the retention period |
 
 The application runs as one instance. The queue job uses `SKIP LOCKED`, and the other jobs are idempotent, so running two instances at once would not break the data.
 
@@ -408,10 +413,10 @@ The application runs as one instance. The queue job uses `SKIP LOCKED`, and the 
 - **Rate limits and failed sign-in counters:** in memory. The application runs as one instance, and losing the counters on restart is acceptable.
 - **CSRF token:** in a cookie (`CookieCsrfTokenRepository`), because there is no server-side HTTP session to keep it in.
 - **Theme:** in the browser. Only the language is saved in the account (ui.md).
-- **Plans and limits:** in configuration.
+- **Limits:** in configuration. **Later:** paid plans also live in configuration.
 - **File contents:** in S3.
 
-Search uses `lower(name) LIKE '%...%'` filtered by `owner_id`. A trigram index (`pg_trgm`) will be added if search becomes slow.
+**Later — search:** `lower(name) LIKE '%...%'` filtered by `owner_id`. A trigram index (`pg_trgm`) can be added if search becomes slow.
 
 ## Migrations
 
