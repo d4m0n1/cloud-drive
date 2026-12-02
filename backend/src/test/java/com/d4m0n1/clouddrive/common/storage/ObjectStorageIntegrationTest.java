@@ -40,6 +40,7 @@ class ObjectStorageIntegrationTest {
     private static final int SEAWEED_S3_PORT = 8333;
 
     @Container
+    @SuppressWarnings("resource")
     static final GenericContainer<?> seaweedFs = new GenericContainer<>(
                     DockerImageName.parse("chrislusf/seaweedfs:4.56"))
             .withCommand(

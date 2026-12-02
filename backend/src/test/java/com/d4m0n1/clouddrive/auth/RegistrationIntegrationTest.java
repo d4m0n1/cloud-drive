@@ -14,6 +14,10 @@ import com.d4m0n1.clouddrive.auth.repository.EmailBlacklistRepository;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
+import com.d4m0n1.clouddrive.files.domain.Node;
+import com.d4m0n1.clouddrive.files.domain.NodeStatus;
+import com.d4m0n1.clouddrive.files.domain.NodeType;
+import com.d4m0n1.clouddrive.files.repository.NodeRepository;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,10 +55,14 @@ class RegistrationIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private NodeRepository nodes;
+
     @BeforeEach
     void clearData() {
         tokens.deleteAll();
         sessions.deleteAll();
+        nodes.deleteAll();
         users.deleteAll();
         emailBlacklist.deleteAll();
     }
@@ -82,6 +90,12 @@ class RegistrationIntegrationTest {
         assertThat(saved.getEmailConfirmedAt()).isNull();
         assertThat(saved.getBaseQuotaBytes()).isEqualTo(500_000_000L);
         assertThat(passwordEncoder.matches("correct-horse", saved.getPasswordHash())).isTrue();
+
+        Node root = nodes.findByOwnerIdAndParentIdIsNullAndTrashedAtIsNull(saved.getId()).orElseThrow();
+        assertThat(root.getType()).isEqualTo(NodeType.FOLDER);
+        assertThat(root.getName()).isEmpty();
+        assertThat(root.getStatus()).isEqualTo(NodeStatus.ACTIVE);
+        assertThat(root.getId().version()).isEqualTo(7);
     }
 
     @Test
