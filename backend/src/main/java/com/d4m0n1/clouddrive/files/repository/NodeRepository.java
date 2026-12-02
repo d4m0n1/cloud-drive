@@ -18,6 +18,8 @@ public interface NodeRepository extends JpaRepository<Node, UUID> {
 
     List<Node> findByOwnerIdAndParentIdAndStatus(UUID ownerId, UUID parentId, NodeStatus status);
 
+    List<Node> findByOwnerIdAndParentId(UUID ownerId, UUID parentId);
+
     long countByOwnerIdAndParentIdAndStatus(UUID ownerId, UUID parentId, NodeStatus status);
 
     boolean existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCase(
@@ -25,6 +27,9 @@ public interface NodeRepository extends JpaRepository<Node, UUID> {
 
     boolean existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCaseAndIdNot(
             UUID ownerId, UUID parentId, NodeStatus status, String name, UUID id);
+
+    @Query("select coalesce(sum(u.usedBytes), 0) from User u")
+    long sumUsedBytesAllUsers();
 
     @Query("""
             select n.storageKey as storageKey, n.sizeBytes as sizeBytes

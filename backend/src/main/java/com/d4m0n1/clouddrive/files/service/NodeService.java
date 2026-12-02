@@ -1,19 +1,26 @@
 package com.d4m0n1.clouddrive.files.service;
 
+import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.common.FilesProperties;
 import com.d4m0n1.clouddrive.common.Ids;
+import com.d4m0n1.clouddrive.common.storage.StorageProperties;
 import com.d4m0n1.clouddrive.common.web.ApiException;
 import com.d4m0n1.clouddrive.files.domain.Node;
 import com.d4m0n1.clouddrive.files.domain.NodeStatus;
 import com.d4m0n1.clouddrive.files.domain.NodeType;
 import com.d4m0n1.clouddrive.files.repository.NodeRepository;
+import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Queue;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,16 +34,25 @@ public class NodeService {
     private final UserRepository users;
     private final NodeNames names;
     private final FilesProperties properties;
+    private final StorageDeletionService storageDeletions;
+    private final ObjectStorageAccess objectStorage;
+    private final ObjectProvider<StorageProperties> storageProperties;
 
     public NodeService(
             NodeRepository nodes,
             UserRepository users,
             NodeNames names,
-            FilesProperties properties) {
+            FilesProperties properties,
+            StorageDeletionService storageDeletions,
+            ObjectStorageAccess objectStorage,
+            ObjectProvider<StorageProperties> storageProperties) {
         this.nodes = nodes;
         this.users = users;
         this.names = names;
         this.properties = properties;
+        this.storageDeletions = storageDeletions;
+        this.objectStorage = objectStorage;
+        this.storageProperties = storageProperties;
     }
 
     @Transactional(readOnly = true)
@@ -111,8 +127,71 @@ public class NodeService {
         return NodeResponse.from(nodes.save(node));
     }
 
-    private void lockUser(UUID ownerId) {
-        users.findByIdForUpdate(ownerId)
+    @Transactional(readOnly = true)
+    public DownloadUrlResponse createDownloadUrl(UUID ownerId, UUID nodeId) {
+        Node node = requireOwnedActiveNode(ownerId, nodeId);
+        if (node.getType() != NodeType.FILE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be downloaded");
+        }
+        StorageProperties props = storageProperties.getIfAvailable();
+        if (props == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Object storage is not configured");
+        }
+        return new DownloadUrlResponse(objectStorage.require().createDownloadUrl(
+                node.getStorageKey(),
+                node.getName(),
+                props.downloadUrlTtl()));
+    }
+
+    @Transactional
+    public void deletePermanently(UUID ownerId, UUID nodeId) {
+        User user = lockUser(ownerId);
+        Instant now = Instant.now();
+        Node node = requireOwnedActiveNode(ownerId, nodeId);
+        if (node.isRoot()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Root folder cannot be deleted");
+        }
+
+        List<Node> subtree = collectSubtreeDeepestFirst(ownerId, node);
+        long freedBytes = 0;
+        for (Node current : subtree) {
+            if (current.getType() == NodeType.FILE) {
+                storageDeletions.enqueue(current.getStorageKey(), current.getSizeBytes(), now);
+                freedBytes += current.getSizeBytes();
+            }
+        }
+        if (freedBytes > 0) {
+            user.freeUsedBytes(freedBytes, now);
+        }
+        for (Node current : subtree) {
+            nodes.delete(current);
+        }
+    }
+
+    private List<Node> collectSubtreeDeepestFirst(UUID ownerId, Node root) {
+        record Entry(Node node, int depth) {
+        }
+
+        List<Entry> entries = new ArrayList<>();
+        Queue<Entry> queue = new ArrayDeque<>();
+        queue.add(new Entry(root, 0));
+        while (!queue.isEmpty()) {
+            Entry current = queue.remove();
+            entries.add(current);
+            if (current.node().getType() == NodeType.FOLDER) {
+                for (Node child : nodes.findByOwnerIdAndParentId(ownerId, current.node().getId())) {
+                    queue.add(new Entry(child, current.depth() + 1));
+                }
+            }
+        }
+        return entries.stream()
+                .sorted(Comparator.comparingInt(Entry::depth).reversed())
+                .map(Entry::node)
+                .toList();
+    }
+
+    private User lockUser(UUID ownerId) {
+        return users.findByIdForUpdate(ownerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
     }
 
@@ -180,24 +259,24 @@ public class NodeService {
             String desiredName,
             NodeType type,
             UUID excludeId) {
-        if (!nameTaken(ownerId, parentId, desiredName, excludeId)) {
+        if (isNameFree(ownerId, parentId, desiredName, excludeId)) {
             return desiredName;
         }
         for (int index = 1; index < 10_000; index++) {
             String candidate = names.withConflictIndex(desiredName, type, index);
-            if (!nameTaken(ownerId, parentId, candidate, excludeId)) {
+            if (isNameFree(ownerId, parentId, candidate, excludeId)) {
                 return candidate;
             }
         }
         throw new ApiException(HttpStatus.CONFLICT, "Could not allocate a unique name");
     }
 
-    private boolean nameTaken(UUID ownerId, UUID parentId, String name, UUID excludeId) {
+    private boolean isNameFree(UUID ownerId, UUID parentId, String name, UUID excludeId) {
         if (excludeId == null) {
-            return nodes.existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCase(
+            return !nodes.existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCase(
                     ownerId, parentId, NodeStatus.ACTIVE, name);
         }
-        return nodes.existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCaseAndIdNot(
+        return !nodes.existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCaseAndIdNot(
                 ownerId, parentId, NodeStatus.ACTIVE, name, excludeId);
     }
 }

@@ -77,4 +77,10 @@ public class StorageDeletion {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public void recordFailure(String error, Instant nextAttemptAt) {
+        this.attempts++;
+        this.lastError = error;
+        this.nextAttemptAt = Objects.requireNonNull(nextAttemptAt);
+    }
 }

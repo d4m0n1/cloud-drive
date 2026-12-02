@@ -160,4 +160,23 @@ public class User {
     public boolean isBlocked(Instant now) {
         return blockedUntil != null && blockedUntil.isAfter(now);
     }
+
+    public void addUsedBytes(long bytes, Instant now) {
+        if (bytes < 0) {
+            throw new IllegalArgumentException("bytes must be >= 0");
+        }
+        this.usedBytes += bytes;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
+    public void freeUsedBytes(long bytes, Instant now) {
+        if (bytes < 0) {
+            throw new IllegalArgumentException("bytes must be >= 0");
+        }
+        if (bytes > usedBytes) {
+            throw new IllegalArgumentException("bytes exceeds usedBytes");
+        }
+        this.usedBytes -= bytes;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
 }
