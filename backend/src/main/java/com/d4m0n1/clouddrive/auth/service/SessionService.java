@@ -125,6 +125,11 @@ public class SessionService {
         cookies.clear(response);
     }
 
+    @Transactional
+    public void revokeAll(UUID userId) {
+        sessions.deleteByUserId(userId);
+    }
+
     private Instant computeExpiry(Instant createdAt, Instant lastSeenAt) {
         Instant idleExpiry = lastSeenAt.plus(properties.idleLifetime());
         Instant absoluteExpiry = createdAt.plus(properties.absoluteLifetime());

@@ -4,6 +4,7 @@ import com.d4m0n1.clouddrive.auth.security.AuthSupport;
 import com.d4m0n1.clouddrive.auth.security.UserPrincipal;
 import com.d4m0n1.clouddrive.auth.service.AuthService;
 import com.d4m0n1.clouddrive.auth.service.EmailConfirmationService;
+import com.d4m0n1.clouddrive.auth.service.PasswordRecoveryService;
 import com.d4m0n1.clouddrive.auth.service.RegistrationService;
 import com.d4m0n1.clouddrive.auth.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,16 +23,19 @@ public class AuthController {
 
     private final RegistrationService registration;
     private final EmailConfirmationService emailConfirmation;
+    private final PasswordRecoveryService passwordRecovery;
     private final AuthService auth;
     private final SessionService sessions;
 
     public AuthController(
             RegistrationService registration,
             EmailConfirmationService emailConfirmation,
+            PasswordRecoveryService passwordRecovery,
             AuthService auth,
             SessionService sessions) {
         this.registration = registration;
         this.emailConfirmation = emailConfirmation;
+        this.passwordRecovery = passwordRecovery;
         this.auth = auth;
         this.sessions = sessions;
     }
@@ -56,6 +60,19 @@ public class AuthController {
     public void resendConfirmation() {
         UserPrincipal user = AuthSupport.requireUser();
         emailConfirmation.resend(user.id());
+    }
+
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
+        passwordRecovery.forgotPassword(request, ClientRequestInfo.from(httpRequest));
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordRecovery.resetPassword(request);
     }
 
     @PostMapping("/login")
