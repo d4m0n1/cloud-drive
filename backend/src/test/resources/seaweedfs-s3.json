@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "cloud-drive",
+      "credentials": [
+        {
+          "accessKey": "cloud_drive_access_key",
+          "secretKey": "cloud_drive_secret_key_local_only"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    }
+  ]
+}

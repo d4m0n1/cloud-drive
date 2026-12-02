@@ -1,6 +1,40 @@
 services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-clouddrive}
+      POSTGRES_USER: ${POSTGRES_USER:-clouddrive}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clouddrive}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clouddrive} -d ${POSTGRES_DB:-clouddrive}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    command:
+      - server
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+    ports:
+      - "${SEAWEED_S3_PORT:-8333}:8333"
+    volumes:
+      - seaweedfs_data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
   mailpit:
     image: axllent/mailpit:v1.27
     ports:
       - "1025:1025"
       - "8025:8025"
+
+volumes:
+  postgres_data:
+  seaweedfs_data:
