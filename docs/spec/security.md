@@ -2,6 +2,8 @@
 
 Numeric values (durations, limits) are in limits.md and referenced here as [L: ...].
 
+See functional.md **Scope** for what belongs to the current product versus later plans.
+
 ## 1. Passwords
 - Stored only as Argon2id hashes (OWASP recommendation). Plain passwords are never stored or logged.
 - Requirements: 8 to 128 characters [L: password]; the password must not match the email or nickname. No mandatory "uppercase + digit + special character" rules: length matters more than complexity (NIST recommendation).
@@ -38,9 +40,9 @@ Email confirmation, password recovery, email change, password change, account de
 - Every request to a file, folder, link or access entry checks the user's right to that object: owner, granted access or public link.
 - A missing object and someone else's object return the same `404`, so the existence of other users' objects cannot be detected.
 - Object IDs are UUIDs.
-- `/api/v1/admin/**` endpoints are available only with the `ADMIN` role, checked on the backend.
 - Unconfirmed users, blocked users and users over quota are denied forbidden actions on the backend, not only by hidden buttons.
 - Every endpoint has tests for access to other users' objects.
+- **Later:** `/api/v1/admin/**` endpoints available only with the `ADMIN` role. Do not add admin APIs until requested.
 
 ## 7. Files
 - The bucket is private; there is no direct public access to objects.
@@ -55,8 +57,8 @@ Email confirmation, password recovery, email change, password change, account de
 
 ## 8. Encryption
 - All traffic over HTTPS only (TLS 1.2+), HTTP redirects to HTTPS, HSTS enabled.
-- The bucket is encrypted with a Yandex KMS key.
-- Database backups are stored in an encrypted bucket.
+- The bucket is encrypted with a Yandex KMS key (when using Yandex Object Storage in production).
+- **Later:** encrypted database backups in a dedicated bucket.
 
 ## 9. Web security
 - Frontend and API are served from the same domain (Nginx proxies `/api`), so CORS is not needed and is disabled.
@@ -72,10 +74,11 @@ Email confirmation, password recovery, email change, password change, account de
 ## 11. Infrastructure
 - SSH by key only; root login disabled.
 - Only ports 22, 80, 443 are open to the internet (Yandex Cloud security groups).
-- PostgreSQL, Prometheus and Grafana are not reachable from the internet. Grafana via an SSH tunnel or behind authentication.
+- PostgreSQL is not reachable from the internet.
 - Containers run as non-root on minimal base images.
 - OS security updates are installed automatically (unattended-upgrades).
 - Application Docker images are rebuilt in CI on a schedule to pick up base image fixes. PostgreSQL, Nginx and other service version upgrades are manual, via pull request.
+- **Later:** Prometheus, Grafana, and related monitoring; Terraform / IaC. First production deploy uses Docker Compose on a VM without those.
 
 ## 12. Dependencies
 - Dependabot for dependency updates.
@@ -84,19 +87,28 @@ Email confirmation, password recovery, email change, password change, account de
 ## 13. Email
 - SPF, DKIM and DMARC are configured for the domain so emails do not land in spam and cannot be spoofed on behalf of the service.
 
-## 14. Payments
+## 14. Payments — later
+
+Not in the current product.
+
 - Payment notifications are verified: the payment status is re-checked with a request to the payment provider's API.
 - Notification handling is idempotent: a repeated notification does not add space a second time.
 
-## 15. Activity log and logs
-- The user and admin activity log (see functional.md, 7) is stored in the database [L: log retention].
+## 15. Logs
 - Passwords, tokens, cookies and presigned URLs never appear in logs.
+- **Later:** user and admin activity log in the database (see functional.md, 7) [L: log retention]. Do not add an `activity_log` table or product logging UI until requested.
 
 ## 16. Personal data
-- Only necessary data is collected: email, nickname, IP addresses (activity log, sessions), browser user agent (sessions).
+- Only necessary data is collected: email, nickname, IP addresses (sessions; later also activity log), browser user agent (sessions).
 - Data is stored in Russia (Yandex Cloud).
 - The site has a privacy policy and terms of service.
 - Requirements of Federal Law 152-FZ for a non-commercial pet project — to be clarified separately.
 
-## Later (not MVP)
+## Later
 - Two-factor authentication for admins, then for users.
+- Administration APIs and UI.
+- Billing and payment verification.
+- Activity log table and admin feeds.
+- Monitoring stack (Prometheus, Grafana, alerts).
+- Terraform / infrastructure as code.
+- Encrypted backup pipeline beyond basic operational backups you choose to set up manually.

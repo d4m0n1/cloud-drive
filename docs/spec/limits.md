@@ -2,6 +2,8 @@
 
 All values are preliminary and may change. In code they are set via configuration, not constants.
 
+See functional.md **Scope**. Limits for plans, search, and admin-only behaviour marked **later** are not used until those features are built.
+
 ## 1. Account
 
 | Parameter | Value |
@@ -41,7 +43,7 @@ All values are preliminary and may change. In code they are set via configuratio
 | In-browser preview: text | up to 1 MB |
 | In-browser preview: images | up to 20 MB |
 | In-browser preview: PDF | up to 50 MB |
-| Search results | up to 100 |
+| Search results (later) | up to 100 |
 
 ## 5. Storage and quotas
 
@@ -52,9 +54,11 @@ All values are preliminary and may change. In code they are set via configuratio
 | Incomplete upload retention | 24 hours |
 | Total storage limit for the whole service | 50 GB |
 
-When the total limit is reached, uploads are temporarily unavailable for all users with the message "The service is temporarily not accepting new files", and the admin is notified. This protects against an unexpected cloud bill.
+When the total limit is reached, uploads are temporarily unavailable for all users with the message "The service is temporarily not accepting new files". This protects against an unexpected cloud bill. **Later:** notify an admin when the service-wide limit is hit.
 
-## 6. Plans (test mode)
+## 6. Plans (test mode) — later
+
+Not used in the current product (quota is free quota only).
 
 | Size | Price | Duration |
 |---|---|---|
@@ -90,7 +94,7 @@ When a limit is exceeded, `429 Too Many Requests` is returned with the time afte
 |---|---|
 | Upload presigned URL (time within which the upload must start) | 15 minutes |
 | Download and preview presigned URL (time within which the download must start) | 5 minutes |
-| Activity log retention | 180 days |
+| Activity log retention (later) | 180 days |
 
 ## 10. Edge cases
 
@@ -98,14 +102,14 @@ When a limit is exceeded, `429 Too Many Requests` is returned with the time afte
 - **Quota reservation.** When an upload URL is issued, space for the declared file size is reserved. The reservation is released when the upload completes, is cancelled or expires. This way parallel uploads cannot exceed the quota together.
 - **Upload interrupted.** The file stays in the "uploading" state and is not shown in the list. After 24 hours the record and the partially uploaded object are deleted and the reservation is released.
 - **Target folder deleted during upload.** Upload completion is rejected, the object is deleted, and the user sees an error in the upload panel.
-- **Plan expired during upload.** An upload already in progress completes: space for it was reserved.
+- **Later — plan expired during upload.** An upload already in progress completes: space for it was reserved.
 - **Actual file size differs from the declared size.** The object is deleted and the upload is considered failed.
 
 ### Object actions
 - **Moving a folder into itself or its subfolder.** Rejected with a clear error.
 - **Name conflict** on upload, create, move, rename, restore — an index is added (functional.md, 2.3). Uniqueness is guaranteed by a database constraint, not only a check in code: two concurrent requests cannot create the same name.
 - **Object changed in another tab.** An action on an already deleted or moved object returns `404`; the user sees "This object no longer exists" and the list refreshes.
-- **Permanent deletion.** The object disappears at once and the quota is freed. The files are deleted from storage by a background job through a deletion queue (database.md). On error the job retries; if deletion keeps failing, the admin is notified.
+- **Permanent deletion.** The object disappears at once and the quota is freed. The files are deleted from storage by a background job through a deletion queue (database.md). On error the job retries. **Later:** notify an admin if deletion keeps failing.
 
 ### Account
 - **Following a confirmation link again.** Message "Email already confirmed" and a "Go to drive" button.
@@ -116,4 +120,4 @@ When a limit is exceeded, `429 Too Many Requests` is returned with the time afte
 - **Owner account deleted.** The owner's objects disappear from "Shared with me" for all recipients, and public links stop working.
 
 ### Quota
-- **Admin reduced the quota below the used space.** The quota-exceeded mode is enabled (functional.md, 5.1).
+- **Later — admin reduced the quota below the used space.** The quota-exceeded mode is enabled (functional.md, 5.1).

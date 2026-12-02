@@ -2,6 +2,30 @@
 
 Numeric limits (sizes, durations, counts) are in limits.md and referenced here as [L: ...].
 
+## Scope
+
+### Current product
+
+Implement and ship:
+
+- Account: registration, email confirmation (including resend and cleanup of unconfirmed accounts), sign-in/out, sessions, password recovery, account settings (nickname, password, email, deletion).
+- Files and folders: upload, list, download, rename, move, delete to trash, restore, permanent delete.
+- In-browser preview for safe types (see 2.5).
+- Sharing: public links and access for a specific user (see 4).
+- Quota: a fixed free quota per user from configuration only [L: free quota]. No purchased plans.
+
+### Later (do not implement yet)
+
+Ideas for after a working deployment. Do not build APIs, UI, migrations, or stubs for them unless explicitly requested:
+
+- Drive-wide search API and server-side sort query parameters (see 2.6).
+- Batch APIs for several selected objects at once (see 2.4).
+- Extra storage / billing / plans (see 6).
+- Administration panel and admin APIs (see 7).
+- Monitoring stack, activity log product features, Terraform / IaC (see other spec files where marked later).
+
+Client-side sorting of the current folder list is fine. Object actions are one object at a time until batch APIs exist.
+
 ## 1. Account
 
 ### 1.1 Registration
@@ -59,8 +83,8 @@ Numeric limits (sizes, durations, counts) are in limits.md and referenced here a
 
 ### 2.4 Actions
 - On one object: open, download, rename, move, delete, share.
-- On several selected objects: move, delete.
 - A folder cannot be moved into itself or into its own subfolder.
+- **Later:** actions on several selected objects at once (batch move/delete APIs). Until then, the UI acts on one object per request.
 
 ### 2.5 In-browser preview
 - Images: JPEG, PNG, GIF, WebP.
@@ -68,9 +92,10 @@ Numeric limits (sizes, durations, counts) are in limits.md and referenced here a
 - Text: TXT, MD and common code and configuration formats [L: max preview size].
 - Other files can only be downloaded.
 
-### 2.6 Search and sorting
+### 2.6 Search and sorting — later
 - Search by part of the name, case-insensitive, across the user's whole drive. Results show the path of each object.
-- Sorting by name, modification date, size and type, ascending and descending. Folders are always listed before files.
+- Sorting by name, modification date, size and type, ascending and descending, via API query parameters. Folders are always listed before files.
+- Until this exists, the client may sort the current folder list locally. Default server list order: folders before files, then by name (case-insensitive).
 
 ## 3. Trash
 - A deleted file or folder is moved to the trash. A folder goes there as a whole, as a single object.
@@ -109,27 +134,33 @@ Numeric limits (sizes, durations, counts) are in limits.md and referenced here a
 - If an object is moved out of a shared folder, access to it through that folder is lost.
 
 ## 5. Quota
-- Every user gets a free quota [L: free quota].
-- Total quota = free quota + active purchased plans.
+- Every user gets a free quota [L: free quota], copied from configuration at registration into `base_quota_bytes`.
+- Total quota for the current product is that free quota only (no purchased plans).
 - Used and free space is shown as a bar on the main drive page and stays visible when navigating folders and sections.
 - The quota includes all the user's files, including the trash.
 
 ### 5.1 Quota exceeded
-Happens when a purchased plan expires or an admin reduces the quota, and the used space exceeds the available space.
+Happens when used space exceeds the available free quota (for example after an admin later reduces the quota — admin is later).
 - The user sees a warning on every page.
-- Allowed: view and download files, delete to trash and permanently, empty the trash, move and rename, buy a plan.
+- Allowed: view and download files, delete to trash and permanently, empty the trash, move and rename.
 - Forbidden: upload files and create new objects.
 - Granted access and links keep working.
 - Restrictions are lifted automatically as soon as the used space is below the quota.
 
-## 6. Extra storage
+## 6. Extra storage — later
+
+Not in the current product. No payment provider, no `purchases` table, no plans UI until explicitly requested.
+
 - The user buys a plan for 30 days. There is no auto-renewal; renewal is manual.
 - A reminder email is sent 3 days before the plan expires.
 - Purchased space is added to the quota after the payment provider confirms the payment.
 - Payments work in test mode; no real money is charged. The payment provider sits behind an interface: a stub first, a real provider in test mode later.
 - Plans [L: plans].
 
-## 7. Administration
+## 7. Administration — later
+
+Not in the current product. No admin UI or `/api/v1/admin/**` until explicitly requested. The `role` column on users may already exist for a future switch; do not build admin features around it now.
+
 - The admin role is assigned manually (in the database or configuration), not through the UI.
 - An admin can:
   - view the user list: email, nickname, registration date, status, used space;
