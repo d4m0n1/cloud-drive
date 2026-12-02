@@ -6,10 +6,13 @@ import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.common.AppProperties;
+import com.d4m0n1.clouddrive.common.RateLimitProperties;
 import com.d4m0n1.clouddrive.common.TokenProperties;
 import com.d4m0n1.clouddrive.common.mail.MailClient;
+import com.d4m0n1.clouddrive.common.ratelimit.RateLimitService;
 import com.d4m0n1.clouddrive.common.web.ApiException;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,18 +30,24 @@ public class EmailConfirmationService {
     private final MailClient mailClient;
     private final AppProperties app;
     private final TokenProperties tokenProperties;
+    private final RateLimitService rateLimits;
+    private final RateLimitProperties.EmailResend resendLimits;
 
     public EmailConfirmationService(
             EmailTokenRepository tokens,
             UserRepository users,
             MailClient mailClient,
             AppProperties app,
-            TokenProperties tokenProperties) {
+            TokenProperties tokenProperties,
+            RateLimitService rateLimits,
+            RateLimitProperties rateLimitProperties) {
         this.tokens = tokens;
         this.users = users;
         this.mailClient = mailClient;
         this.app = app;
         this.tokenProperties = tokenProperties;
+        this.rateLimits = rateLimits;
+        this.resendLimits = rateLimitProperties.emailResend();
     }
 
     @Transactional
@@ -81,6 +90,28 @@ public class EmailConfirmationService {
         catch (RuntimeException ex) {
             log.error("Failed to send confirmation email to {}", user.getEmail(), ex);
         }
+    }
+
+    @Transactional
+    public void resend(UUID userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
+
+        if (user.getEmailConfirmedAt() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "Email already confirmed");
+        }
+
+        rateLimits.consumeOrThrow(List.of(
+                new RateLimitService.Limit(
+                        "email-resend:minute:" + userId,
+                        resendLimits.perMinute(),
+                        resendLimits.minuteWindow()),
+                new RateLimitService.Limit(
+                        "email-resend:hour:" + userId,
+                        resendLimits.perHour(),
+                        resendLimits.hourWindow())));
+
+        issueAndSend(user);
     }
 
     @Transactional

@@ -3,6 +3,7 @@ package com.d4m0n1.clouddrive.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,7 @@ import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
+import jakarta.servlet.http.Cookie;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,8 +23,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 @Import({TestcontainersConfiguration.class, MailTestConfiguration.class})
@@ -121,8 +125,70 @@ class EmailConfirmationIntegrationTest {
                 .andExpect(jsonPath("$.detail").value("Invalid or expired confirmation link"));
     }
 
-    private void register(String email, String nickname) throws Exception {
-        mockMvc.perform(post("/api/v1/auth/register")
+    @Test
+    void resendConfirmationReplacesTokenAndSendsMail() throws Exception {
+        Cookie session = register("damir@example.com", "Damir");
+        String firstToken = extractToken(mailClient.lastMessage().textBody());
+        mailClient.clear();
+
+        mockMvc.perform(post("/api/v1/auth/resend-confirmation").with(csrf()).cookie(session))
+                .andExpect(status().isNoContent());
+
+        assertThat(mailClient.size()).isEqualTo(1);
+        String secondToken = extractToken(mailClient.lastMessage().textBody());
+        assertThat(secondToken).isNotEqualTo(firstToken);
+        assertThat(tokens.count()).isEqualTo(1);
+
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "%s" }
+                                """.formatted(firstToken)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "%s" }
+                                """.formatted(secondToken)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void resendConfirmationRejectsWhenAlreadyConfirmed() throws Exception {
+        Cookie session = register("damir@example.com", "Damir");
+        String token = extractToken(mailClient.lastMessage().textBody());
+
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "token": "%s" }
+                                """.formatted(token)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/auth/resend-confirmation").with(csrf()).cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Email already confirmed"));
+    }
+
+    @Test
+    void resendConfirmationEnforcesPerMinuteLimit() throws Exception {
+        Cookie session = register("damir@example.com", "Damir");
+
+        mockMvc.perform(post("/api/v1/auth/resend-confirmation").with(csrf()).cookie(session))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/auth/resend-confirmation").with(csrf()).cookie(session))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+                .andExpect(jsonPath("$.detail").value("Too many requests. Try again later."));
+    }
+
+    private Cookie register(String email, String nickname) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -132,7 +198,9 @@ class EmailConfirmationIntegrationTest {
                                   "password": "correct-horse"
                                 }
                                 """.formatted(email, nickname)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn();
+        return result.getResponse().getCookie("cd_session");
     }
 
     private static String extractToken(String body) {

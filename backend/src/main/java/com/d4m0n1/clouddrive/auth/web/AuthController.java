@@ -51,6 +51,13 @@ public class AuthController {
         emailConfirmation.confirm(request.token());
     }
 
+    @PostMapping("/resend-confirmation")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resendConfirmation() {
+        UserPrincipal user = AuthSupport.requireUser();
+        emailConfirmation.resend(user.id());
+    }
+
     @PostMapping("/login")
     public RegisterResponse login(
             @Valid @RequestBody LoginRequest request,
