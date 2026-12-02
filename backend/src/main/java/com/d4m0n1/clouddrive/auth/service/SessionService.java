@@ -130,6 +130,11 @@ public class SessionService {
         sessions.deleteByUserId(userId);
     }
 
+    @Transactional
+    public void revokeAllExcept(UUID userId, UUID sessionId) {
+        sessions.deleteByUserIdAndIdNot(userId, sessionId);
+    }
+
     private Instant computeExpiry(Instant createdAt, Instant lastSeenAt) {
         Instant idleExpiry = lastSeenAt.plus(properties.idleLifetime());
         Instant absoluteExpiry = createdAt.plus(properties.absoluteLifetime());

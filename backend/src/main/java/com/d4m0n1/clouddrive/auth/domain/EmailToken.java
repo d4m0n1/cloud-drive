@@ -50,18 +50,43 @@ public class EmailToken {
             byte[] tokenHash,
             Instant expiresAt,
             Instant createdAt) {
+        this(id, userId, type, tokenHash, expiresAt, createdAt, null, null);
+    }
+
+    public EmailToken(
+            UUID id,
+            UUID userId,
+            EmailTokenType type,
+            byte[] tokenHash,
+            Instant expiresAt,
+            Instant createdAt,
+            String newEmail,
+            String newPasswordHash) {
         this.id = Objects.requireNonNull(id);
         this.userId = Objects.requireNonNull(userId);
         this.type = Objects.requireNonNull(type);
         this.tokenHash = Objects.requireNonNull(tokenHash);
         this.expiresAt = Objects.requireNonNull(expiresAt);
         this.createdAt = Objects.requireNonNull(createdAt);
+        this.newEmail = newEmail;
+        this.newPasswordHash = newPasswordHash;
     }
 
     public void replace(byte[] tokenHash, Instant expiresAt, Instant createdAt) {
+        replace(tokenHash, expiresAt, createdAt, null, null);
+    }
+
+    public void replace(
+            byte[] tokenHash,
+            Instant expiresAt,
+            Instant createdAt,
+            String newEmail,
+            String newPasswordHash) {
         this.tokenHash = Objects.requireNonNull(tokenHash);
         this.expiresAt = Objects.requireNonNull(expiresAt);
         this.createdAt = Objects.requireNonNull(createdAt);
+        this.newEmail = newEmail;
+        this.newPasswordHash = newPasswordHash;
     }
 
     public UUID getId() {

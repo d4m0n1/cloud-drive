@@ -13,4 +13,6 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     List<Session> findByUserIdOrderByLastSeenAtDesc(UUID userId);
 
     void deleteByUserId(UUID userId);
+
+    void deleteByUserIdAndIdNot(UUID userId, UUID id);
 }
