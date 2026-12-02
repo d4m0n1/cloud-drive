@@ -10,6 +10,7 @@ import com.d4m0n1.clouddrive.common.QuotaProperties;
 import com.d4m0n1.clouddrive.common.RateLimitProperties;
 import com.d4m0n1.clouddrive.common.ratelimit.RateLimitService;
 import com.d4m0n1.clouddrive.common.web.ApiException;
+import com.d4m0n1.clouddrive.files.service.RootFolderService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
 import java.util.UUID;
@@ -30,6 +31,7 @@ public class RegistrationService {
     private final SessionService sessions;
     private final RateLimitService rateLimits;
     private final RateLimitProperties rateLimitProperties;
+    private final RootFolderService rootFolders;
 
     public RegistrationService(
             UserRepository users,
@@ -39,7 +41,8 @@ public class RegistrationService {
             EmailConfirmationService emailConfirmation,
             SessionService sessions,
             RateLimitService rateLimits,
-            RateLimitProperties rateLimitProperties) {
+            RateLimitProperties rateLimitProperties,
+            RootFolderService rootFolders) {
         this.users = users;
         this.emailBlacklist = emailBlacklist;
         this.passwordEncoder = passwordEncoder;
@@ -48,6 +51,7 @@ public class RegistrationService {
         this.sessions = sessions;
         this.rateLimits = rateLimits;
         this.rateLimitProperties = rateLimitProperties;
+        this.rootFolders = rootFolders;
     }
 
     @Transactional
@@ -102,6 +106,7 @@ public class RegistrationService {
             throw ex;
         }
 
+        rootFolders.createForUser(user.getId(), now);
         emailConfirmation.issueAndSend(user);
         sessions.startSession(user, client, response);
         return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
