@@ -1,0 +1,203 @@
+package com.d4m0n1.clouddrive.files.service;
+
+import com.d4m0n1.clouddrive.auth.repository.UserRepository;
+import com.d4m0n1.clouddrive.common.FilesProperties;
+import com.d4m0n1.clouddrive.common.Ids;
+import com.d4m0n1.clouddrive.common.web.ApiException;
+import com.d4m0n1.clouddrive.files.domain.Node;
+import com.d4m0n1.clouddrive.files.domain.NodeStatus;
+import com.d4m0n1.clouddrive.files.domain.NodeType;
+import com.d4m0n1.clouddrive.files.repository.NodeRepository;
+import com.d4m0n1.clouddrive.files.web.NodeListResponse;
+import com.d4m0n1.clouddrive.files.web.NodeResponse;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class NodeService {
+
+    private static final String NOT_FOUND = "This object no longer exists";
+
+    private final NodeRepository nodes;
+    private final UserRepository users;
+    private final NodeNames names;
+    private final FilesProperties properties;
+
+    public NodeService(
+            NodeRepository nodes,
+            UserRepository users,
+            NodeNames names,
+            FilesProperties properties) {
+        this.nodes = nodes;
+        this.users = users;
+        this.names = names;
+        this.properties = properties;
+    }
+
+    @Transactional(readOnly = true)
+    public NodeResponse getRoot(UUID ownerId) {
+        return NodeResponse.from(requireRoot(ownerId));
+    }
+
+    @Transactional(readOnly = true)
+    public NodeListResponse listChildren(UUID ownerId, UUID folderId) {
+        requireOwnedActiveFolder(ownerId, folderId);
+        List<NodeResponse> items = nodes.findByOwnerIdAndParentIdAndStatus(ownerId, folderId, NodeStatus.ACTIVE)
+                .stream()
+                .sorted(Comparator
+                        .comparing(Node::getType)
+                        .thenComparing(Node::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(NodeResponse::from)
+                .toList();
+        return new NodeListResponse(items);
+    }
+
+    @Transactional
+    public NodeResponse createFolder(UUID ownerId, UUID parentId, String rawName) {
+        lockUser(ownerId);
+        Instant now = Instant.now();
+        Node parent = requireOwnedActiveFolder(ownerId, parentId);
+        ensureRoomInFolder(ownerId, parentId);
+        ensureNestingAllowed(ownerId, parent);
+
+        String desiredName = names.normalizeAndValidate(rawName);
+        String uniqueName = allocateUniqueName(ownerId, parentId, desiredName, NodeType.FOLDER, null);
+        Node folder = nodes.save(Node.folder(Ids.uuidV7(), ownerId, parentId, uniqueName, now));
+        return NodeResponse.from(folder);
+    }
+
+    @Transactional
+    public NodeResponse update(UUID ownerId, UUID nodeId, String rawName, UUID newParentId) {
+        if (rawName == null && newParentId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Name or parentId is required");
+        }
+
+        lockUser(ownerId);
+        Instant now = Instant.now();
+        Node node = requireOwnedActiveNode(ownerId, nodeId);
+        if (node.isRoot()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Root folder cannot be renamed or moved");
+        }
+
+        boolean moving = newParentId != null && !newParentId.equals(node.getParentId());
+        if (newParentId != null && newParentId.equals(node.getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A folder cannot be moved into itself");
+        }
+
+        if (moving) {
+            Node targetParent = requireOwnedActiveFolder(ownerId, newParentId);
+            if (node.getType() == NodeType.FOLDER) {
+                ensureNotMovingIntoDescendant(ownerId, node.getId(), targetParent);
+                ensureNestingAllowed(ownerId, targetParent);
+            }
+            ensureRoomInFolder(ownerId, newParentId);
+            node.moveTo(newParentId, now);
+        }
+
+        if (rawName != null || moving) {
+            String desiredName = rawName != null ? names.normalizeAndValidate(rawName) : node.getName();
+            String uniqueName = allocateUniqueName(
+                    ownerId, node.getParentId(), desiredName, node.getType(), node.getId());
+            if (!uniqueName.equals(node.getName())) {
+                node.rename(uniqueName, now);
+            }
+        }
+
+        return NodeResponse.from(nodes.save(node));
+    }
+
+    private void lockUser(UUID ownerId) {
+        users.findByIdForUpdate(ownerId)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
+    }
+
+    private Node requireRoot(UUID ownerId) {
+        return nodes.findByOwnerIdAndParentIdIsNullAndTrashedAtIsNull(ownerId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
+    }
+
+    private Node requireOwnedActiveFolder(UUID ownerId, UUID folderId) {
+        Node node = requireOwnedActiveNode(ownerId, folderId);
+        if (node.getType() != NodeType.FOLDER) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Target is not a folder");
+        }
+        return node;
+    }
+
+    private Node requireOwnedActiveNode(UUID ownerId, UUID nodeId) {
+        return nodes.findByIdAndOwnerIdAndStatus(nodeId, ownerId, NodeStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
+    }
+
+    private void ensureRoomInFolder(UUID ownerId, UUID parentId) {
+        long count = nodes.countByOwnerIdAndParentIdAndStatus(ownerId, parentId, NodeStatus.ACTIVE);
+        if (count >= properties.maxObjectsPerFolder()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Folder limit reached");
+        }
+    }
+
+    private void ensureNestingAllowed(UUID ownerId, Node parent) {
+        int depth = depthOf(ownerId, parent);
+        if (depth >= properties.maxNestingDepth()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Folder nesting limit reached");
+        }
+    }
+
+    private int depthOf(UUID ownerId, Node folder) {
+        int depth = 0;
+        Node current = folder;
+        while (current.getParentId() != null) {
+            depth++;
+            if (depth > properties.maxNestingDepth()) {
+                return depth;
+            }
+            current = requireOwnedActiveFolder(ownerId, current.getParentId());
+        }
+        return depth;
+    }
+
+    private void ensureNotMovingIntoDescendant(UUID ownerId, UUID folderId, Node targetParent) {
+        Node current = targetParent;
+        while (true) {
+            if (current.getId().equals(folderId)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A folder cannot be moved into its subfolder");
+            }
+            if (current.getParentId() == null) {
+                return;
+            }
+            current = requireOwnedActiveFolder(ownerId, current.getParentId());
+        }
+    }
+
+    private String allocateUniqueName(
+            UUID ownerId,
+            UUID parentId,
+            String desiredName,
+            NodeType type,
+            UUID excludeId) {
+        if (!nameTaken(ownerId, parentId, desiredName, excludeId)) {
+            return desiredName;
+        }
+        for (int index = 1; index < 10_000; index++) {
+            String candidate = names.withConflictIndex(desiredName, type, index);
+            if (!nameTaken(ownerId, parentId, candidate, excludeId)) {
+                return candidate;
+            }
+        }
+        throw new ApiException(HttpStatus.CONFLICT, "Could not allocate a unique name");
+    }
+
+    private boolean nameTaken(UUID ownerId, UUID parentId, String name, UUID excludeId) {
+        if (excludeId == null) {
+            return nodes.existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCase(
+                    ownerId, parentId, NodeStatus.ACTIVE, name);
+        }
+        return nodes.existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCaseAndIdNot(
+                ownerId, parentId, NodeStatus.ACTIVE, name, excludeId);
+    }
+}

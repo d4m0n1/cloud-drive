@@ -68,6 +68,19 @@ public class Node {
         return node;
     }
 
+    public static Node folder(UUID id, UUID ownerId, UUID parentId, String name, Instant createdAt) {
+        Node node = new Node();
+        node.id = Objects.requireNonNull(id);
+        node.ownerId = Objects.requireNonNull(ownerId);
+        node.parentId = Objects.requireNonNull(parentId);
+        node.type = NodeType.FOLDER;
+        node.name = Objects.requireNonNull(name);
+        node.status = NodeStatus.ACTIVE;
+        node.createdAt = Objects.requireNonNull(createdAt);
+        node.updatedAt = createdAt;
+        return node;
+    }
+
     public static Node file(
             UUID id,
             UUID ownerId,
@@ -93,6 +106,26 @@ public class Node {
         node.createdAt = Objects.requireNonNull(createdAt);
         node.updatedAt = createdAt;
         return node;
+    }
+
+    public void rename(String name, Instant updatedAt) {
+        if (isRoot()) {
+            throw new IllegalStateException("Root folder cannot be renamed");
+        }
+        this.name = Objects.requireNonNull(name);
+        this.updatedAt = Objects.requireNonNull(updatedAt);
+    }
+
+    public void moveTo(UUID parentId, Instant updatedAt) {
+        if (isRoot()) {
+            throw new IllegalStateException("Root folder cannot be moved");
+        }
+        this.parentId = Objects.requireNonNull(parentId);
+        this.updatedAt = Objects.requireNonNull(updatedAt);
+    }
+
+    public boolean isRoot() {
+        return parentId == null && trashedAt == null;
     }
 
     public UUID getId() {

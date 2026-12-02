@@ -1,6 +1,7 @@
 package com.d4m0n1.clouddrive.files.repository;
 
 import com.d4m0n1.clouddrive.files.domain.Node;
+import com.d4m0n1.clouddrive.files.domain.NodeStatus;
 import com.d4m0n1.clouddrive.files.domain.NodeType;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,18 @@ import org.springframework.data.repository.query.Param;
 public interface NodeRepository extends JpaRepository<Node, UUID> {
 
     Optional<Node> findByOwnerIdAndParentIdIsNullAndTrashedAtIsNull(UUID ownerId);
+
+    Optional<Node> findByIdAndOwnerIdAndStatus(UUID id, UUID ownerId, NodeStatus status);
+
+    List<Node> findByOwnerIdAndParentIdAndStatus(UUID ownerId, UUID parentId, NodeStatus status);
+
+    long countByOwnerIdAndParentIdAndStatus(UUID ownerId, UUID parentId, NodeStatus status);
+
+    boolean existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCase(
+            UUID ownerId, UUID parentId, NodeStatus status, String name);
+
+    boolean existsByOwnerIdAndParentIdAndStatusAndNameIgnoreCaseAndIdNot(
+            UUID ownerId, UUID parentId, NodeStatus status, String name, UUID id);
 
     @Query("""
             select n.storageKey as storageKey, n.sizeBytes as sizeBytes
