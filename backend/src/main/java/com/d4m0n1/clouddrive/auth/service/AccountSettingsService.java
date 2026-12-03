@@ -17,7 +17,6 @@ import com.d4m0n1.clouddrive.common.mail.MailClient;
 import com.d4m0n1.clouddrive.common.web.ApiException;
 import com.d4m0n1.clouddrive.sharing.service.SharingService;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,7 +102,7 @@ public class AccountSettingsService {
     }
 
     @Transactional
-    public void confirmPasswordChange(String rawToken, Optional<UUID> currentSessionId) {
+    public void confirmPasswordChange(String rawToken, UUID currentSessionId) {
         EmailToken token = requireToken(rawToken, EmailTokenType.PASSWORD_CHANGE);
         User user = requireUser(token.getUserId());
         if (token.getNewPasswordHash() == null) {
@@ -114,8 +113,8 @@ public class AccountSettingsService {
         user.changePassword(token.getNewPasswordHash(), now);
         tokens.delete(token);
 
-        if (currentSessionId.isPresent()) {
-            sessions.revokeAllExcept(user.getId(), currentSessionId.get());
+        if (currentSessionId != null) {
+            sessions.revokeAllExcept(user.getId(), currentSessionId);
         }
         else {
             sessions.revokeAll(user.getId());

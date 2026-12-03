@@ -93,12 +93,4 @@ public class Upload {
     public String getStorageKey() {
         return storageKey;
     }
-
-    public Instant getExpiresAt() {
-        return expiresAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
 }

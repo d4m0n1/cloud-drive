@@ -23,8 +23,6 @@ public interface PublicLinkRepository extends JpaRepository<PublicLink, UUID> {
 
     boolean existsByNodeId(UUID nodeId);
 
-    List<PublicLink> findByNodeIdIn(Collection<UUID> nodeIds);
-
     @Query("select l.nodeId from PublicLink l where l.nodeId in :ids")
     List<UUID> findNodeIds(@Param("ids") Collection<UUID> ids);
 }

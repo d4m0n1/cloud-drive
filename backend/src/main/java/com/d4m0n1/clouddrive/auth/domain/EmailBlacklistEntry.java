@@ -35,20 +35,4 @@ public class EmailBlacklistEntry {
         this.createdBy = Objects.requireNonNull(createdBy);
         this.createdAt = Objects.requireNonNull(createdAt);
     }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public String getReason() {
-        return reason;
-    }
-
-    public UUID getCreatedBy() {
-        return createdBy;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
 }

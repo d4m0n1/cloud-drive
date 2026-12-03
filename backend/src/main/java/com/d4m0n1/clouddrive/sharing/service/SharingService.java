@@ -79,7 +79,7 @@ public class SharingService {
 
     @Transactional
     public LinkResponse createLink(UUID ownerId, UUID nodeId) {
-        User owner = requireConfirmedOwner(ownerId);
+        requireConfirmedOwner(ownerId);
         NodeRef node = requireOwnedActive(ownerId, nodeId);
         Optional<PublicLink> existing = links.findByNodeId(node.id());
         if (existing.isPresent()) {

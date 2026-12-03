@@ -1,6 +1,5 @@
 package com.d4m0n1.clouddrive.files.service;
 
-import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.common.FilesProperties;
 import com.d4m0n1.clouddrive.common.Ids;
@@ -240,8 +239,8 @@ public class NodeService {
                 props.downloadUrlTtl()));
     }
 
-    private User lockUser(UUID ownerId) {
-        return users.findByIdForUpdate(ownerId)
+    private void lockUser(UUID ownerId) {
+        users.findByIdForUpdate(ownerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
     }
 

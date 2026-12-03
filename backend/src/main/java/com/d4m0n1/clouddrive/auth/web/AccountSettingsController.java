@@ -36,7 +36,7 @@ public class AccountSettingsController {
     @PostMapping("/confirm-password-change")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmPasswordChange(@Valid @RequestBody TokenConfirmRequest request) {
-        settings.confirmPasswordChange(request.token(), currentSessionId());
+        settings.confirmPasswordChange(request.token(), currentSessionId().orElse(null));
     }
 
     @PostMapping("/change-email")

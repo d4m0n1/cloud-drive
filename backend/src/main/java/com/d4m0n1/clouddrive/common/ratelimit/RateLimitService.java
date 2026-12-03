@@ -68,7 +68,10 @@ public class RateLimitService {
             if (timestamps.size() < maxRequests) {
                 return null;
             }
-            long oldest = timestamps.peekFirst();
+            Long oldest = timestamps.peekFirst();
+            if (oldest == null) {
+                return null;
+            }
             return Duration.ofMillis(Math.max(1, oldest + window.toMillis() - nowMs));
         }
 

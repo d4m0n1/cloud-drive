@@ -1,7 +1,6 @@
 package com.d4m0n1.clouddrive.auth;
 
 import com.d4m0n1.clouddrive.auth.service.AuthCleanupService;
-import com.d4m0n1.clouddrive.common.CleanupProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

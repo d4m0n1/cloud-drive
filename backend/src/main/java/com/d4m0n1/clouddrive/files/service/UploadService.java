@@ -16,7 +16,6 @@ import com.d4m0n1.clouddrive.files.repository.UploadRepository;
 import com.d4m0n1.clouddrive.files.web.InitiateUploadResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
 import java.time.Instant;
-import java.util.List;
 import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -73,7 +72,7 @@ public class UploadService {
 
         User user = lockUser(ownerId);
         Instant now = Instant.now();
-        requireOwnedActiveFolder(ownerId, parentId);
+        requireActiveFolder(ownerId, parentId);
         ensureRoomInFolder(ownerId, parentId);
         quota.ensureConcurrentUploadsAllowed(ownerId);
         quota.ensureUploadAllowed(user, sizeBytes);
@@ -152,12 +151,10 @@ public class UploadService {
     }
 
     @Transactional
-    public int cleanupExpired(Instant now) {
-        List<Upload> expired = uploads.findByExpiresAtBefore(now);
-        for (Upload upload : expired) {
+    public void cleanupExpired(Instant now) {
+        for (Upload upload : uploads.findByExpiresAtBefore(now)) {
             failUpload(upload, now);
         }
-        return expired.size();
     }
 
     private void failUpload(Upload upload, Instant now) {
@@ -170,13 +167,12 @@ public class UploadService {
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
     }
 
-    private Node requireOwnedActiveFolder(UUID ownerId, UUID folderId) {
+    private void requireActiveFolder(UUID ownerId, UUID folderId) {
         Node node = nodes.findByIdAndOwnerIdAndStatus(folderId, ownerId, NodeStatus.ACTIVE)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
         if (node.getType() != NodeType.FOLDER) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Target is not a folder");
         }
-        return node;
     }
 
     private void ensureRoomInFolder(UUID ownerId, UUID parentId) {

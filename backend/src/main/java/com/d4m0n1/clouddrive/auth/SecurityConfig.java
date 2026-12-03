@@ -26,7 +26,7 @@ class SecurityConfig {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SessionAuthenticationFilter sessionAuthenticationFilter,
-            JsonMapper jsonMapper) throws Exception {
+            JsonMapper jsonMapper) {
         CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
 
@@ -37,7 +37,7 @@ class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
-                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((request, response, ex) -> {
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((_, response, _) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
                     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
                     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

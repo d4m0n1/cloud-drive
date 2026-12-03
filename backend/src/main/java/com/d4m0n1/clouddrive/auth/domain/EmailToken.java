@@ -89,20 +89,12 @@ public class EmailToken {
         this.newPasswordHash = newPasswordHash;
     }
 
-    public UUID getId() {
-        return id;
-    }
-
     public UUID getUserId() {
         return userId;
     }
 
     public EmailTokenType getType() {
         return type;
-    }
-
-    public byte[] getTokenHash() {
-        return tokenHash;
     }
 
     public String getNewEmail() {
@@ -115,9 +107,5 @@ public class EmailToken {
 
     public Instant getExpiresAt() {
         return expiresAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }
