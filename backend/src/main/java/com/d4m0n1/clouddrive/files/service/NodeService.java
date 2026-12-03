@@ -14,11 +14,8 @@ import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Queue;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -34,7 +31,6 @@ public class NodeService {
     private final UserRepository users;
     private final NodeNames names;
     private final FilesProperties properties;
-    private final StorageDeletionService storageDeletions;
     private final ObjectStorageAccess objectStorage;
     private final ObjectProvider<StorageProperties> storageProperties;
 
@@ -43,14 +39,12 @@ public class NodeService {
             UserRepository users,
             NodeNames names,
             FilesProperties properties,
-            StorageDeletionService storageDeletions,
             ObjectStorageAccess objectStorage,
             ObjectProvider<StorageProperties> storageProperties) {
         this.nodes = nodes;
         this.users = users;
         this.names = names;
         this.properties = properties;
-        this.storageDeletions = storageDeletions;
         this.objectStorage = objectStorage;
         this.storageProperties = storageProperties;
     }
@@ -141,53 +135,6 @@ public class NodeService {
                 node.getStorageKey(),
                 node.getName(),
                 props.downloadUrlTtl()));
-    }
-
-    @Transactional
-    public void deletePermanently(UUID ownerId, UUID nodeId) {
-        User user = lockUser(ownerId);
-        Instant now = Instant.now();
-        Node node = requireOwnedActiveNode(ownerId, nodeId);
-        if (node.isRoot()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Root folder cannot be deleted");
-        }
-
-        List<Node> subtree = collectSubtreeDeepestFirst(ownerId, node);
-        long freedBytes = 0;
-        for (Node current : subtree) {
-            if (current.getType() == NodeType.FILE) {
-                storageDeletions.enqueue(current.getStorageKey(), current.getSizeBytes(), now);
-                freedBytes += current.getSizeBytes();
-            }
-        }
-        if (freedBytes > 0) {
-            user.freeUsedBytes(freedBytes, now);
-        }
-        for (Node current : subtree) {
-            nodes.delete(current);
-        }
-    }
-
-    private List<Node> collectSubtreeDeepestFirst(UUID ownerId, Node root) {
-        record Entry(Node node, int depth) {
-        }
-
-        List<Entry> entries = new ArrayList<>();
-        Queue<Entry> queue = new ArrayDeque<>();
-        queue.add(new Entry(root, 0));
-        while (!queue.isEmpty()) {
-            Entry current = queue.remove();
-            entries.add(current);
-            if (current.node().getType() == NodeType.FOLDER) {
-                for (Node child : nodes.findByOwnerIdAndParentId(ownerId, current.node().getId())) {
-                    queue.add(new Entry(child, current.depth() + 1));
-                }
-            }
-        }
-        return entries.stream()
-                .sorted(Comparator.comparingInt(Entry::depth).reversed())
-                .map(Entry::node)
-                .toList();
     }
 
     private User lockUser(UUID ownerId) {

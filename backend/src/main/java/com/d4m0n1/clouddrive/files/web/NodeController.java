@@ -3,6 +3,7 @@ package com.d4m0n1.clouddrive.files.web;
 import com.d4m0n1.clouddrive.auth.security.AuthSupport;
 import com.d4m0n1.clouddrive.auth.security.UserPrincipal;
 import com.d4m0n1.clouddrive.files.service.NodeService;
+import com.d4m0n1.clouddrive.files.service.TrashService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -21,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class NodeController {
 
     private final NodeService nodes;
+    private final TrashService trash;
 
-    public NodeController(NodeService nodes) {
+    public NodeController(NodeService nodes, TrashService trash) {
         this.nodes = nodes;
+        this.trash = trash;
     }
 
     @GetMapping("/root")
@@ -65,6 +68,6 @@ public class NodeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
         UserPrincipal user = AuthSupport.requireUser();
-        nodes.deletePermanently(user.id(), id);
+        trash.moveToTrash(user.id(), id);
     }
 }

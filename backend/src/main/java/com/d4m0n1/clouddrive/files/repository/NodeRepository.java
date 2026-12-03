@@ -3,6 +3,7 @@ package com.d4m0n1.clouddrive.files.repository;
 import com.d4m0n1.clouddrive.files.domain.Node;
 import com.d4m0n1.clouddrive.files.domain.NodeStatus;
 import com.d4m0n1.clouddrive.files.domain.NodeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +20,12 @@ public interface NodeRepository extends JpaRepository<Node, UUID> {
     List<Node> findByOwnerIdAndParentIdAndStatus(UUID ownerId, UUID parentId, NodeStatus status);
 
     List<Node> findByOwnerIdAndParentId(UUID ownerId, UUID parentId);
+
+    List<Node> findByOwnerIdAndTrashedAtIsNotNull(UUID ownerId);
+
+    Optional<Node> findByIdAndOwnerIdAndTrashedAtIsNotNull(UUID id, UUID ownerId);
+
+    List<Node> findByTrashedAtIsNotNullAndTrashedAtBefore(Instant cutoff);
 
     long countByOwnerIdAndParentIdAndStatus(UUID ownerId, UUID parentId, NodeStatus status);
 
