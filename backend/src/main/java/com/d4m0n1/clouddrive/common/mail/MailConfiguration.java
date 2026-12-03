@@ -29,6 +29,6 @@ class MailConfiguration {
     @Bean
     @ConditionalOnMissingBean(MailClient.class)
     MailClient noOpMailClient() {
-        return (to, subject, textBody) -> log.warn("Mail host is not configured; skipped email to {}", to);
+        return (to, _, _) -> log.warn("Mail host is not configured; skipped email to {}", to);
     }
 }

@@ -35,7 +35,7 @@ public class LoginBackoffService {
     }
 
     public void recordFailure(UUID userId) {
-        states.compute(userId, (id, existing) -> {
+        states.compute(userId, (_, existing) -> {
             State state = existing == null ? new State() : existing;
             state.failureCount++;
             if (state.failureCount >= settings.failuresBeforeBackoff()) {

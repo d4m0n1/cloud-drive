@@ -58,7 +58,7 @@ class ObjectStorageConfiguration {
 
     @Bean
     ApplicationRunner createBucketIfNeeded(S3Client s3Client, StorageProperties properties) {
-        return args -> {
+        return _ -> {
             if (!properties.createBucket()) {
                 return;
             }

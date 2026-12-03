@@ -75,10 +75,6 @@ public class Session {
         return userId;
     }
 
-    public byte[] getTokenHash() {
-        return tokenHash;
-    }
-
     public String getIp() {
         return ip;
     }

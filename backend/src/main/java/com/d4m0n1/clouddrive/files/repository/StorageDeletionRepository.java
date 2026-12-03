@@ -3,14 +3,11 @@ package com.d4m0n1.clouddrive.files.repository;
 import com.d4m0n1.clouddrive.files.domain.StorageDeletion;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface StorageDeletionRepository extends JpaRepository<StorageDeletion, Long> {
-
-    Optional<StorageDeletion> findByStorageKey(String storageKey);
 
     boolean existsByStorageKey(String storageKey);
 

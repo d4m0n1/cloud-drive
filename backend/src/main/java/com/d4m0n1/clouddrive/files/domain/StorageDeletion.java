@@ -50,10 +50,6 @@ public class StorageDeletion {
         this.createdAt = createdAt;
     }
 
-    public Long getId() {
-        return id;
-    }
-
     public String getStorageKey() {
         return storageKey;
     }
@@ -64,18 +60,6 @@ public class StorageDeletion {
 
     public int getAttempts() {
         return attempts;
-    }
-
-    public Instant getNextAttemptAt() {
-        return nextAttemptAt;
-    }
-
-    public String getLastError() {
-        return lastError;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     public void recordFailure(String error, Instant nextAttemptAt) {

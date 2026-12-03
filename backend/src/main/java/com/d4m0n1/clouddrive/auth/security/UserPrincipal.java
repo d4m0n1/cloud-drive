@@ -27,8 +27,4 @@ public record UserPrincipal(
                 user.getCreatedAt(),
                 user.getLocale());
     }
-
-    public boolean emailConfirmed() {
-        return emailConfirmedAt != null;
-    }
 }

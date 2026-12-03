@@ -195,8 +195,8 @@ public class TrashService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
     }
 
-    private User lockUser(UUID ownerId) {
-        return users.findByIdForUpdate(ownerId)
+    private void lockUser(UUID ownerId) {
+        users.findByIdForUpdate(ownerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
     }
 
