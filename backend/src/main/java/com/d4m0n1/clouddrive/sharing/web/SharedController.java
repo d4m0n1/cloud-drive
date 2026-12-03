@@ -5,6 +5,7 @@ import com.d4m0n1.clouddrive.auth.security.UserPrincipal;
 import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
+import com.d4m0n1.clouddrive.files.web.PreviewUrlResponse;
 import com.d4m0n1.clouddrive.sharing.service.SharedAccessService;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -54,5 +55,11 @@ public class SharedController {
     public DownloadUrlResponse download(@PathVariable UUID nodeId) {
         UserPrincipal user = AuthSupport.requireUser();
         return access.sharedDownload(user.id(), nodeId);
+    }
+
+    @GetMapping("/nodes/{nodeId}/preview")
+    public PreviewUrlResponse preview(@PathVariable UUID nodeId) {
+        UserPrincipal user = AuthSupport.requireUser();
+        return access.sharedPreview(user.id(), nodeId);
     }
 }

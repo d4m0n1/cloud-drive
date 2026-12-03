@@ -13,6 +13,8 @@ public interface ObjectStorage {
 
     URI createDownloadUrl(String key, String downloadFileName, Duration expires);
 
+    URI createPreviewUrl(String key, String fileName, String responseContentType, Duration expires);
+
     OptionalLong objectSize(String key);
 
     void delete(String key);

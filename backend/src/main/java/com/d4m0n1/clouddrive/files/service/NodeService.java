@@ -13,6 +13,7 @@ import com.d4m0n1.clouddrive.files.repository.NodeRepository;
 import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
+import com.d4m0n1.clouddrive.files.web.PreviewUrlResponse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -201,6 +202,41 @@ public class NodeService {
         return new DownloadUrlResponse(objectStorage.require().createDownloadUrl(
                 node.getStorageKey(),
                 node.getName(),
+                props.downloadUrlTtl()));
+    }
+
+    @Transactional(readOnly = true)
+    public PreviewUrlResponse createPreviewUrl(UUID ownerId, UUID nodeId) {
+        return preview(requireOwnedActiveNode(ownerId, nodeId));
+    }
+
+    @Transactional(readOnly = true)
+    public PreviewUrlResponse previewActiveFile(UUID nodeId) {
+        Node node = nodes.findById(nodeId)
+                .filter(found -> found.getStatus() == NodeStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
+        return preview(node);
+    }
+
+    private PreviewUrlResponse preview(Node node) {
+        if (node.getType() != NodeType.FILE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be previewed");
+        }
+        PreviewPolicy.Target target = PreviewPolicy.target(
+                        node.getContentType(),
+                        node.getSizeBytes(),
+                        properties.previewTextMaxBytes(),
+                        properties.previewImageMaxBytes(),
+                        properties.previewPdfMaxBytes())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "This file cannot be previewed"));
+        StorageProperties props = storageProperties.getIfAvailable();
+        if (props == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Object storage is not configured");
+        }
+        return new PreviewUrlResponse(objectStorage.require().createPreviewUrl(
+                node.getStorageKey(),
+                node.getName(),
+                target.responseContentType(),
                 props.downloadUrlTtl()));
     }
 
