@@ -205,6 +205,20 @@ class FileApiIntegrationTest {
                         .cookie(session))
                 .andExpect(status().isNoContent());
 
+        assertThat(users.findAll().getFirst().getUsedBytes()).isEqualTo(payload.length);
+        assertThat(deletions.findAll()).isEmpty();
+        mockMvc.perform(get("/api/v1/nodes/" + fileId + "/download").cookie(session))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/trash").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].name").value("notes.txt"));
+
+        mockMvc.perform(delete("/api/v1/trash/" + fileId)
+                        .with(csrf())
+                        .cookie(session))
+                .andExpect(status().isNoContent());
+
         assertThat(users.findAll().getFirst().getUsedBytes()).isZero();
         assertThat(deletions.findAll()).hasSize(1);
 

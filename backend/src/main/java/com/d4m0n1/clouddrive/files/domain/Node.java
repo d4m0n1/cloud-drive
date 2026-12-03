@@ -124,6 +124,36 @@ public class Node {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
+    public void moveToTrash(UUID trashedFromId, Instant now) {
+        if (isRoot()) {
+            throw new IllegalStateException("Root folder cannot be deleted");
+        }
+        this.trashedFromId = Objects.requireNonNull(trashedFromId);
+        this.parentId = null;
+        this.trashedAt = Objects.requireNonNull(now);
+        this.status = NodeStatus.TRASHED;
+        this.updatedAt = now;
+    }
+
+    public void markTrashedContents(Instant now) {
+        this.status = NodeStatus.TRASHED;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
+    public void restoreTo(UUID parentId, String name, Instant now) {
+        this.parentId = Objects.requireNonNull(parentId);
+        this.name = Objects.requireNonNull(name);
+        this.trashedAt = null;
+        this.trashedFromId = null;
+        this.status = NodeStatus.ACTIVE;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
+    public void markActiveContents(Instant now) {
+        this.status = NodeStatus.ACTIVE;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
     public boolean isRoot() {
         return parentId == null && trashedAt == null;
     }

@@ -1,6 +1,7 @@
 package com.d4m0n1.clouddrive.files;
 
 import com.d4m0n1.clouddrive.files.service.StorageDeletionProcessor;
+import com.d4m0n1.clouddrive.files.service.TrashService;
 import com.d4m0n1.clouddrive.files.service.UploadService;
 import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,10 +13,12 @@ import org.springframework.stereotype.Component;
 class FilesCleanupScheduler {
 
     private final UploadService uploads;
+    private final TrashService trash;
     private final StorageDeletionProcessor deletions;
 
-    FilesCleanupScheduler(UploadService uploads, StorageDeletionProcessor deletions) {
+    FilesCleanupScheduler(UploadService uploads, TrashService trash, StorageDeletionProcessor deletions) {
         this.uploads = uploads;
+        this.trash = trash;
         this.deletions = deletions;
     }
 
@@ -25,6 +28,7 @@ class FilesCleanupScheduler {
     void runCleanup() {
         Instant now = Instant.now();
         uploads.cleanupExpired(now);
+        trash.purgeExpired(now);
         deletions.processDue(now);
     }
 }

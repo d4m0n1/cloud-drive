@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class NodeNamesTest {
 
     private final NodeNames names = new NodeNames(new FilesProperties(
-            32, 1000, 1, 255, 500_000_000L, 3, java.time.Duration.ofHours(24), 50_000_000_000L));
+            32, 1000, 1, 255, 500_000_000L, 3, java.time.Duration.ofHours(24), java.time.Duration.ofDays(7), 50_000_000_000L));
 
     @Test
     void normalizesToNfc() {
