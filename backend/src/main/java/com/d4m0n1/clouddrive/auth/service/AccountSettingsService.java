@@ -10,7 +10,7 @@ import com.d4m0n1.clouddrive.auth.web.ChangeEmailRequest;
 import com.d4m0n1.clouddrive.auth.web.ChangeNicknameRequest;
 import com.d4m0n1.clouddrive.auth.web.ChangePasswordRequest;
 import com.d4m0n1.clouddrive.auth.web.DeleteAccountRequest;
-import com.d4m0n1.clouddrive.auth.web.RegisterResponse;
+import com.d4m0n1.clouddrive.auth.web.UserResponse;
 import com.d4m0n1.clouddrive.common.AppProperties;
 import com.d4m0n1.clouddrive.common.TokenProperties;
 import com.d4m0n1.clouddrive.common.mail.MailClient;
@@ -216,12 +216,12 @@ public class AccountSettingsService {
     }
 
     @Transactional
-    public RegisterResponse changeNickname(UUID userId, ChangeNicknameRequest request) {
+    public UserResponse changeNickname(UUID userId, ChangeNicknameRequest request) {
         User user = requireUser(userId);
         String nickname = request.nickname();
 
         if (nickname.equalsIgnoreCase(user.getNickname())) {
-            return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
+            return UserResponse.from(user);
         }
         if (users.existsByNicknameIgnoreCase(nickname)) {
             throw new ApiException(HttpStatus.CONFLICT, "Nickname is already taken");
@@ -233,7 +233,7 @@ public class AccountSettingsService {
         catch (DataIntegrityViolationException ex) {
             throw new ApiException(HttpStatus.CONFLICT, "Nickname is already taken");
         }
-        return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
+        return UserResponse.from(user);
     }
 
     private String issueToken(User user, EmailTokenType type, String newEmail, String newPasswordHash) {

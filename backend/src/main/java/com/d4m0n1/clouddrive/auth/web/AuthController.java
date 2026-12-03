@@ -42,7 +42,7 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public RegisterResponse register(
+    public UserResponse register(
             @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
@@ -76,7 +76,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public RegisterResponse login(
+    public UserResponse login(
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {

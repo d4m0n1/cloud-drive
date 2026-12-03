@@ -66,7 +66,7 @@ public class AccountSettingsController {
     }
 
     @PatchMapping("/nickname")
-    public RegisterResponse changeNickname(@Valid @RequestBody ChangeNicknameRequest request) {
+    public UserResponse changeNickname(@Valid @RequestBody ChangeNicknameRequest request) {
         UserPrincipal user = AuthSupport.requireUser();
         return settings.changeNickname(user.id(), request);
     }

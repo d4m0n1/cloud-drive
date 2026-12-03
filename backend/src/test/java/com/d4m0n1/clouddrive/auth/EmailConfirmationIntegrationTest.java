@@ -2,6 +2,7 @@ package com.d4m0n1.clouddrive.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -78,7 +79,7 @@ class EmailConfirmationIntegrationTest {
 
     @Test
     void confirmsEmailWithTokenFromMail() throws Exception {
-        register("damir@example.com", "Damir");
+        Cookie session = register("damir@example.com", "Damir");
         String token = extractToken(mailClient.lastMessage().textBody());
 
         mockMvc.perform(post("/api/v1/auth/confirm-email")
@@ -92,6 +93,12 @@ class EmailConfirmationIntegrationTest {
         User user = users.findAll().getFirst();
         assertThat(user.getEmailConfirmedAt()).isNotNull();
         assertThat(tokens.count()).isZero();
+
+        mockMvc.perform(get("/api/v1/auth/me").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailConfirmedAt").isNotEmpty())
+                .andExpect(jsonPath("$.locale").value("ru"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
     }
 
     @Test
