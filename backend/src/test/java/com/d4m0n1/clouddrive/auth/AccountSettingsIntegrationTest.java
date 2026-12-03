@@ -207,7 +207,10 @@ class AccountSettingsIntegrationTest {
                                 { "nickname": "Damir2" }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nickname").value("Damir2"));
+                .andExpect(jsonPath("$.nickname").value("Damir2"))
+                .andExpect(jsonPath("$.email").value("damir@example.com"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.locale").value("ru"));
 
         assertThat(users.findByNicknameIgnoreCase("Damir")).isEmpty();
         assertThat(users.findByNicknameIgnoreCase("Damir2")).isPresent();

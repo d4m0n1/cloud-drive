@@ -71,7 +71,10 @@ class SessionIntegrationTest {
         mockMvc.perform(get("/api/v1/auth/me").cookie(sessionCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("damir@example.com"))
-                .andExpect(jsonPath("$.nickname").value("Damir"));
+                .andExpect(jsonPath("$.nickname").value("Damir"))
+                .andExpect(jsonPath("$.emailConfirmedAt").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.locale").value("ru"));
     }
 
     @Test
@@ -90,6 +93,9 @@ class SessionIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname").value("Damir"))
+                .andExpect(jsonPath("$.emailConfirmedAt").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.locale").value("ru"))
                 .andReturn();
 
         assertThat(emailLogin.getResponse().getCookie("cd_session")).isNotNull();
@@ -106,7 +112,8 @@ class SessionIntegrationTest {
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("damir@example.com"));
+                .andExpect(jsonPath("$.email").value("damir@example.com"))
+                .andExpect(jsonPath("$.locale").value("ru"));
     }
 
     @Test

@@ -82,12 +82,16 @@ class RegistrationIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("damir@example.com"))
                 .andExpect(jsonPath("$.nickname").value("Damir"))
-                .andExpect(jsonPath("$.id").isNotEmpty());
+                .andExpect(jsonPath("$.id").isNotEmpty())
+                .andExpect(jsonPath("$.emailConfirmedAt").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.locale").value("ru"));
 
         User saved = users.findAll().getFirst();
         assertThat(saved.getEmail()).isEqualTo("damir@example.com");
         assertThat(saved.getNickname()).isEqualTo("Damir");
         assertThat(saved.getEmailConfirmedAt()).isNull();
+        assertThat(saved.getLocale().code()).isEqualTo("ru");
         assertThat(saved.getBaseQuotaBytes()).isEqualTo(500_000_000L);
         assertThat(passwordEncoder.matches("correct-horse", saved.getPasswordHash())).isTrue();
 

@@ -5,7 +5,7 @@ import com.d4m0n1.clouddrive.auth.repository.EmailBlacklistRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.auth.web.ClientRequestInfo;
 import com.d4m0n1.clouddrive.auth.web.RegisterRequest;
-import com.d4m0n1.clouddrive.auth.web.RegisterResponse;
+import com.d4m0n1.clouddrive.auth.web.UserResponse;
 import com.d4m0n1.clouddrive.common.QuotaProperties;
 import com.d4m0n1.clouddrive.common.RateLimitProperties;
 import com.d4m0n1.clouddrive.common.ratelimit.RateLimitService;
@@ -55,7 +55,7 @@ public class RegistrationService {
     }
 
     @Transactional
-    public RegisterResponse register(
+    public UserResponse register(
             RegisterRequest request,
             ClientRequestInfo client,
             HttpServletResponse response) {
@@ -109,6 +109,6 @@ public class RegistrationService {
         rootFolders.createForUser(user.getId(), now);
         emailConfirmation.issueAndSend(user);
         sessions.startSession(user, client, response);
-        return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
+        return UserResponse.from(user);
     }
 }

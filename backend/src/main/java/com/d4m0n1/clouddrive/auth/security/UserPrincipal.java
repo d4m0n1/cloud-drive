@@ -2,6 +2,8 @@ package com.d4m0n1.clouddrive.auth.security;
 
 import com.d4m0n1.clouddrive.auth.domain.Role;
 import com.d4m0n1.clouddrive.auth.domain.User;
+import com.d4m0n1.clouddrive.auth.domain.UserLocale;
+import java.time.Instant;
 import java.util.UUID;
 
 public record UserPrincipal(
@@ -10,7 +12,9 @@ public record UserPrincipal(
         String email,
         String nickname,
         Role role,
-        boolean emailConfirmed) {
+        Instant emailConfirmedAt,
+        Instant createdAt,
+        UserLocale locale) {
 
     public static UserPrincipal from(User user, UUID sessionId) {
         return new UserPrincipal(
@@ -19,6 +23,12 @@ public record UserPrincipal(
                 user.getEmail(),
                 user.getNickname(),
                 user.getRole(),
-                user.getEmailConfirmedAt() != null);
+                user.getEmailConfirmedAt(),
+                user.getCreatedAt(),
+                user.getLocale());
+    }
+
+    public boolean emailConfirmed() {
+        return emailConfirmedAt != null;
     }
 }

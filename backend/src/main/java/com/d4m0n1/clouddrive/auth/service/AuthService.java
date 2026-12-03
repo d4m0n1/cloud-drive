@@ -4,7 +4,7 @@ import com.d4m0n1.clouddrive.auth.domain.User;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.auth.web.ClientRequestInfo;
 import com.d4m0n1.clouddrive.auth.web.LoginRequest;
-import com.d4m0n1.clouddrive.auth.web.RegisterResponse;
+import com.d4m0n1.clouddrive.auth.web.UserResponse;
 import com.d4m0n1.clouddrive.common.RateLimitProperties;
 import com.d4m0n1.clouddrive.common.ratelimit.LoginBackoffService;
 import com.d4m0n1.clouddrive.common.ratelimit.RateLimitService;
@@ -46,7 +46,7 @@ public class AuthService {
     }
 
     @Transactional
-    public RegisterResponse login(LoginRequest request, ClientRequestInfo client, HttpServletResponse response) {
+    public UserResponse login(LoginRequest request, ClientRequestInfo client, HttpServletResponse response) {
         if (rateLimitProperties.enabled()) {
             RateLimitProperties.SignIn signIn = rateLimitProperties.signIn();
             rateLimits.consumeOrThrow(new RateLimitService.Limit(
@@ -84,6 +84,6 @@ public class AuthService {
         }
 
         sessions.startSession(user, client, response);
-        return new RegisterResponse(user.getId(), user.getEmail(), user.getNickname());
+        return UserResponse.from(user);
     }
 }
