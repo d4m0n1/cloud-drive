@@ -93,6 +93,7 @@ class LoginBackoffServiceTest {
                 new RateLimitProperties.EmailResend(1, 5, Duration.ofMinutes(1), Duration.ofHours(1)),
                 new RateLimitProperties.PasswordRecovery(3, 10, Duration.ofHours(1)),
                 new RateLimitProperties.SignIn(10, Duration.ofMinutes(1), failuresBeforeBackoff, initialBackoff, maxBackoff),
-                new RateLimitProperties.Registration(5, Duration.ofHours(1)));
+                new RateLimitProperties.Registration(5, Duration.ofHours(1)),
+                new RateLimitProperties.Sharing(50, 20, Duration.ofDays(1)));
     }
 }

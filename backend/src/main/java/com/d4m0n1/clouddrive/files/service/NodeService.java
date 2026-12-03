@@ -14,8 +14,10 @@ import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -124,6 +126,71 @@ public class NodeService {
     @Transactional(readOnly = true)
     public DownloadUrlResponse createDownloadUrl(UUID ownerId, UUID nodeId) {
         Node node = requireOwnedActiveNode(ownerId, nodeId);
+        if (node.getType() != NodeType.FILE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be downloaded");
+        }
+        StorageProperties props = storageProperties.getIfAvailable();
+        if (props == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Object storage is not configured");
+        }
+        return new DownloadUrlResponse(objectStorage.require().createDownloadUrl(
+                node.getStorageKey(),
+                node.getName(),
+                props.downloadUrlTtl()));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<NodeRef> find(UUID nodeId) {
+        return nodes.findById(nodeId).map(NodeRef::from);
+    }
+
+    @Transactional(readOnly = true)
+    public NodeRef requireActive(UUID nodeId) {
+        return find(nodeId)
+                .filter(node -> node.status() == NodeStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    public List<NodeRef> listActiveChildren(UUID folderId) {
+        NodeRef folder = requireActive(folderId);
+        if (folder.type() != NodeType.FOLDER) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Target is not a folder");
+        }
+        return nodes.findByOwnerIdAndParentIdAndStatus(folder.ownerId(), folder.id(), NodeStatus.ACTIVE).stream()
+                .sorted(Comparator
+                        .comparing(Node::getType)
+                        .thenComparing(Node::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(NodeRef::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> activeAncestorIds(UUID nodeId) {
+        Node current = nodes.findById(nodeId)
+                .filter(node -> node.getStatus() == NodeStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
+        List<UUID> ids = new ArrayList<>();
+        int guard = 0;
+        // Root, maxNestingDepth folders under it, and a file in the deepest folder.
+        int maxChain = properties.maxNestingDepth() + 2;
+        while (current != null && guard++ <= maxChain) {
+            ids.add(current.getId());
+            if (current.getParentId() == null) {
+                break;
+            }
+            current = nodes.findById(current.getParentId())
+                    .filter(node -> node.getStatus() == NodeStatus.ACTIVE)
+                    .orElse(null);
+        }
+        return ids;
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadUrlResponse downloadActiveFile(UUID nodeId) {
+        Node node = nodes.findById(nodeId)
+                .filter(found -> found.getStatus() == NodeStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND));
         if (node.getType() != NodeType.FILE) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be downloaded");
         }
