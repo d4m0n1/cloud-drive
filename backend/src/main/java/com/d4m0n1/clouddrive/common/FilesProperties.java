@@ -17,5 +17,8 @@ public record FilesProperties(
         @Min(1) int maxConcurrentUploads,
         @NotNull Duration incompleteUploadRetention,
         @NotNull Duration trashRetention,
-        @Min(1) long serviceStorageLimitBytes) {
+        @Min(1) long serviceStorageLimitBytes,
+        @Min(1) long previewTextMaxBytes,
+        @Min(1) long previewImageMaxBytes,
+        @Min(1) long previewPdfMaxBytes) {
 }

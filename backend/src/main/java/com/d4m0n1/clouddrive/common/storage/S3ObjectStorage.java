@@ -45,15 +45,26 @@ final class S3ObjectStorage implements ObjectStorage {
 
     @Override
     public URI createDownloadUrl(String key, String downloadFileName, Duration expires) {
-        GetObjectRequest objectRequest = GetObjectRequest.builder()
+        return presignGet(key, expires, contentDisposition("attachment", downloadFileName), null);
+    }
+
+    @Override
+    public URI createPreviewUrl(String key, String fileName, String responseContentType, Duration expires) {
+        return presignGet(key, expires, contentDisposition("inline", fileName), responseContentType);
+    }
+
+    private URI presignGet(String key, Duration expires, String contentDisposition, String responseContentType) {
+        GetObjectRequest.Builder objectRequest = GetObjectRequest.builder()
                 .bucket(bucket)
                 .key(key)
-                .responseContentDisposition(contentDispositionAttachment(downloadFileName))
-                .build();
+                .responseContentDisposition(contentDisposition);
+        if (responseContentType != null) {
+            objectRequest.responseContentType(responseContentType);
+        }
 
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
                 .signatureDuration(expires)
-                .getObjectRequest(objectRequest)
+                .getObjectRequest(objectRequest.build())
                 .build();
 
         return URI.create(s3Presigner.presignGetObject(presignRequest).url().toExternalForm());
@@ -88,11 +99,11 @@ final class S3ObjectStorage implements ObjectStorage {
                 .build());
     }
 
-    private static String contentDispositionAttachment(String downloadFileName) {
-        String safeName = downloadFileName
+    private static String contentDisposition(String disposition, String fileName) {
+        String safeName = fileName
                 .replace('\\', '_')
                 .replace('/', '_')
                 .replace("\"", "");
-        return "attachment; filename=\"" + safeName + "\"";
+        return disposition + "; filename=\"" + safeName + "\"";
     }
 }

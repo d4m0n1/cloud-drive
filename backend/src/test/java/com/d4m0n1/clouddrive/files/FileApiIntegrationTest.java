@@ -379,6 +379,159 @@ class FileApiIntegrationTest {
                 .getUsedBytes()).isZero();
     }
 
+    @Test
+    void previewsSafeFilesAndRefusesUnsafeOnes() throws Exception {
+        Cookie owner = register("owner@example.com", "Owner", "correct-horse");
+        confirmLatestEmail();
+        Cookie grantee = register("grantee@example.com", "Grantee", "correct-horse");
+        confirmLatestEmail();
+        Cookie stranger = register("stranger@example.com", "Stranger", "correct-horse");
+        confirmLatestEmail();
+
+        String rootId = readId(mockMvc.perform(get("/api/v1/nodes/root").cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        byte[] markdown = "# Notes".getBytes(StandardCharsets.UTF_8);
+        String fileId = uploadFile(owner, rootId, "notes.md", "text/markdown", markdown);
+
+        HttpResponse<byte[]> preview = fetchPreview(mockMvc.perform(get("/api/v1/nodes/" + fileId + "/preview")
+                        .cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(preview.body()).isEqualTo(markdown);
+        assertThat(header(preview, "Content-Disposition")).contains("inline").contains("notes.md");
+        assertThat(header(preview, "Content-Type")).contains("text/plain").doesNotContain("html");
+
+        HttpResponse<byte[]> download = fetchDownload(mockMvc.perform(get("/api/v1/nodes/" + fileId + "/download")
+                        .cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(header(download, "Content-Disposition")).contains("attachment").doesNotContain("inline");
+
+        byte[] jpeg = new byte[] {1, 2, 3};
+        String photoId = uploadFile(owner, rootId, "photo.jpg", "image/jpeg", jpeg);
+        HttpResponse<byte[]> photo = fetchPreview(mockMvc.perform(get("/api/v1/nodes/" + photoId + "/preview")
+                        .cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(header(photo, "Content-Type")).contains("image/jpeg");
+        assertThat(header(photo, "Content-Disposition")).contains("inline");
+
+        String htmlId = uploadFile(owner, rootId, "page.html", "text/html", "<p>x</p>".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(get("/api/v1/nodes/" + htmlId + "/preview").cookie(owner))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("This file cannot be previewed"));
+        mockMvc.perform(get("/api/v1/nodes/" + htmlId + "/download").cookie(owner))
+                .andExpect(status().isOk());
+
+        String svgId = uploadFile(owner, rootId, "diagram.svg", "image/svg+xml", "<svg/>".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(get("/api/v1/nodes/" + svgId + "/preview").cookie(owner))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("This file cannot be previewed"));
+
+        String folderId = readId(mockMvc.perform(post("/api/v1/nodes/" + rootId + "/folders")
+                        .with(csrf())
+                        .cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Docs"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn());
+        mockMvc.perform(get("/api/v1/nodes/" + folderId + "/preview").cookie(owner))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Only files can be previewed"));
+
+        mockMvc.perform(post("/api/v1/nodes/" + fileId + "/grants")
+                        .with(csrf())
+                        .cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"recipient":"Grantee"}
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/v1/shared/nodes/" + fileId + "/preview").cookie(stranger))
+                .andExpect(status().isNotFound());
+        HttpResponse<byte[]> shared = fetchPreview(mockMvc.perform(get("/api/v1/shared/nodes/" + fileId + "/preview")
+                        .cookie(grantee))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(shared.body()).isEqualTo(markdown);
+
+        String token = jsonMapper.readTree(mockMvc.perform(post("/api/v1/nodes/" + fileId + "/link")
+                        .with(csrf())
+                        .cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+                .get("token")
+                .asString();
+        HttpResponse<byte[]> publicPreview = fetchPreview(mockMvc.perform(get("/api/v1/s/" + token + "/nodes/" + fileId + "/preview"))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(publicPreview.body()).isEqualTo(markdown);
+
+        mockMvc.perform(delete("/api/v1/nodes/" + fileId).with(csrf()).cookie(owner))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/nodes/" + fileId + "/preview").cookie(owner))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/s/" + token + "/nodes/" + fileId + "/preview"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Link unavailable"));
+    }
+
+    private String uploadFile(Cookie session, String parentId, String name, String contentType, byte[] payload)
+            throws Exception {
+        JsonNode initiated = jsonMapper.readTree(mockMvc.perform(post("/api/v1/uploads")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "parentId": "%s",
+                                  "name": "%s",
+                                  "sizeBytes": %d,
+                                  "contentType": "%s"
+                                }
+                                """.formatted(parentId, name, payload.length, contentType)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        HttpResponse<Void> putResponse = httpClient.send(
+                HttpRequest.newBuilder(URI.create(initiated.get("uploadUrl").asString()))
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Content-Type", contentType)
+                        .PUT(HttpRequest.BodyPublishers.ofByteArray(payload))
+                        .build(),
+                HttpResponse.BodyHandlers.discarding());
+        assertThat(putResponse.statusCode()).isBetween(200, 299);
+        return readId(mockMvc.perform(post("/api/v1/uploads/" + initiated.get("uploadId").asString() + "/complete")
+                        .with(csrf())
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andReturn());
+    }
+
+    private HttpResponse<byte[]> fetchPreview(MvcResult result) throws Exception {
+        String url = jsonMapper.readTree(result.getResponse().getContentAsString()).get("previewUrl").asString();
+        return httpClient.send(
+                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private HttpResponse<byte[]> fetchDownload(MvcResult result) throws Exception {
+        String url = jsonMapper.readTree(result.getResponse().getContentAsString()).get("downloadUrl").asString();
+        return httpClient.send(
+                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private static String header(HttpResponse<?> response, String name) {
+        return response.headers().firstValue(name).orElse("");
+    }
+
     private void confirmLatestEmail() throws Exception {
         Matcher matcher = TOKEN_PATTERN.matcher(mailClient.lastMessage().textBody());
         assertThat(matcher.find()).isTrue();

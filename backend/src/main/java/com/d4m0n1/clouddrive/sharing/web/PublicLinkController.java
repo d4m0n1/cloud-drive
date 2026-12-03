@@ -3,6 +3,7 @@ package com.d4m0n1.clouddrive.sharing.web;
 import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
+import com.d4m0n1.clouddrive.files.web.PreviewUrlResponse;
 import com.d4m0n1.clouddrive.sharing.service.SharedAccessService;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,5 +39,10 @@ public class PublicLinkController {
     @GetMapping("/nodes/{nodeId}/download")
     public DownloadUrlResponse download(@PathVariable String token, @PathVariable UUID nodeId) {
         return access.publicDownload(token, nodeId);
+    }
+
+    @GetMapping("/nodes/{nodeId}/preview")
+    public PreviewUrlResponse preview(@PathVariable String token, @PathVariable UUID nodeId) {
+        return access.publicPreview(token, nodeId);
     }
 }

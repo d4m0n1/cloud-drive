@@ -10,6 +10,7 @@ import com.d4m0n1.clouddrive.files.service.NodeService;
 import com.d4m0n1.clouddrive.files.web.DownloadUrlResponse;
 import com.d4m0n1.clouddrive.files.web.NodeListResponse;
 import com.d4m0n1.clouddrive.files.web.NodeResponse;
+import com.d4m0n1.clouddrive.files.web.PreviewUrlResponse;
 import com.d4m0n1.clouddrive.sharing.domain.AccessGrant;
 import com.d4m0n1.clouddrive.sharing.domain.PublicLink;
 import com.d4m0n1.clouddrive.sharing.repository.AccessGrantRepository;
@@ -82,6 +83,23 @@ public class SharedAccessService {
     }
 
     @Transactional(readOnly = true)
+    public PreviewUrlResponse publicPreview(String token, UUID nodeId) {
+        NodeRef node = readableThroughLink(token, nodeId);
+        if (node.type() != NodeType.FILE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be previewed");
+        }
+        try {
+            return nodes.previewActiveFile(nodeId);
+        }
+        catch (ApiException ex) {
+            if (ex.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+                throw linkUnavailable();
+            }
+            throw ex;
+        }
+    }
+
+    @Transactional(readOnly = true)
     public SharedListResponse listShared(UUID userId) {
         requireConfirmed(userId);
         List<SharedNodeResponse> items = new ArrayList<>();
@@ -137,6 +155,15 @@ public class SharedAccessService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be downloaded");
         }
         return nodes.downloadActiveFile(nodeId);
+    }
+
+    @Transactional(readOnly = true)
+    public PreviewUrlResponse sharedPreview(UUID userId, UUID nodeId) {
+        NodeRef node = requireSharedAccess(userId, nodeId);
+        if (node.type() != NodeType.FILE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only files can be previewed");
+        }
+        return nodes.previewActiveFile(nodeId);
     }
 
     private NodeRef readableThroughLink(String token, UUID nodeId) {
