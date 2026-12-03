@@ -3,6 +3,7 @@ package com.d4m0n1.clouddrive.files.web;
 import com.d4m0n1.clouddrive.auth.security.AuthSupport;
 import com.d4m0n1.clouddrive.auth.security.UserPrincipal;
 import com.d4m0n1.clouddrive.files.service.TrashService;
+import com.d4m0n1.clouddrive.sharing.web.SharedNodes;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,9 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TrashController {
 
     private final TrashService trash;
+    private final SharedNodes sharedNodes;
 
-    public TrashController(TrashService trash) {
+    public TrashController(TrashService trash, SharedNodes sharedNodes) {
         this.trash = trash;
+        this.sharedNodes = sharedNodes;
     }
 
     @GetMapping
@@ -32,7 +35,7 @@ public class TrashController {
     @PostMapping("/{id}/restore")
     public NodeResponse restore(@PathVariable UUID id) {
         UserPrincipal user = AuthSupport.requireUser();
-        return trash.restore(user.id(), id);
+        return sharedNodes.apply(trash.restore(user.id(), id));
     }
 
     @DeleteMapping("/{id}")

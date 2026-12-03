@@ -11,6 +11,7 @@ import com.d4m0n1.clouddrive.common.TokenProperties;
 import com.d4m0n1.clouddrive.common.mail.MailClient;
 import com.d4m0n1.clouddrive.common.ratelimit.RateLimitService;
 import com.d4m0n1.clouddrive.common.web.ApiException;
+import com.d4m0n1.clouddrive.sharing.service.SharingService;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +34,7 @@ public class EmailConfirmationService {
     private final RateLimitService rateLimits;
     private final RateLimitProperties rateLimitProperties;
     private final RateLimitProperties.EmailResend resendLimits;
+    private final SharingService sharing;
 
     public EmailConfirmationService(
             EmailTokenRepository tokens,
@@ -41,7 +43,8 @@ public class EmailConfirmationService {
             AppProperties app,
             TokenProperties tokenProperties,
             RateLimitService rateLimits,
-            RateLimitProperties rateLimitProperties) {
+            RateLimitProperties rateLimitProperties,
+            SharingService sharing) {
         this.tokens = tokens;
         this.users = users;
         this.mailClient = mailClient;
@@ -50,6 +53,7 @@ public class EmailConfirmationService {
         this.rateLimits = rateLimits;
         this.rateLimitProperties = rateLimitProperties;
         this.resendLimits = rateLimitProperties.emailResend();
+        this.sharing = sharing;
     }
 
     @Transactional
@@ -144,5 +148,6 @@ public class EmailConfirmationService {
 
         user.confirmEmail(now);
         tokens.delete(token);
+        sharing.claimEmail(user.getEmail(), user.getId());
     }
 }

@@ -13,7 +13,8 @@ public record RateLimitProperties(
         @NotNull EmailResend emailResend,
         @NotNull PasswordRecovery passwordRecovery,
         @NotNull SignIn signIn,
-        @NotNull Registration registration) {
+        @NotNull Registration registration,
+        @NotNull Sharing sharing) {
 
     public record EmailResend(
             @Min(1) int perMinute,
@@ -39,5 +40,11 @@ public record RateLimitProperties(
     public record Registration(
             @Min(1) int perIp,
             @NotNull Duration ipWindow) {
+    }
+
+    public record Sharing(
+            @Min(1) int linksPerDay,
+            @Min(1) int emailGrantsPerDay,
+            @NotNull Duration window) {
     }
 }

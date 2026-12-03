@@ -15,6 +15,7 @@ import com.d4m0n1.clouddrive.common.AppProperties;
 import com.d4m0n1.clouddrive.common.TokenProperties;
 import com.d4m0n1.clouddrive.common.mail.MailClient;
 import com.d4m0n1.clouddrive.common.web.ApiException;
+import com.d4m0n1.clouddrive.sharing.service.SharingService;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +41,7 @@ public class AccountSettingsService {
     private final MailClient mailClient;
     private final AppProperties app;
     private final TokenProperties tokenProperties;
+    private final SharingService sharing;
 
     public AccountSettingsService(
             UserRepository users,
@@ -50,7 +52,8 @@ public class AccountSettingsService {
             AccountDeletionService accountDeletion,
             MailClient mailClient,
             AppProperties app,
-            TokenProperties tokenProperties) {
+            TokenProperties tokenProperties,
+            SharingService sharing) {
         this.users = users;
         this.tokens = tokens;
         this.emailBlacklist = emailBlacklist;
@@ -60,6 +63,7 @@ public class AccountSettingsService {
         this.mailClient = mailClient;
         this.app = app;
         this.tokenProperties = tokenProperties;
+        this.sharing = sharing;
     }
 
     @Transactional
@@ -166,6 +170,7 @@ public class AccountSettingsService {
         try {
             user.changeEmail(newEmail, now);
             tokens.delete(token);
+            sharing.claimEmail(newEmail, user.getId());
             tokens.findByUserIdAndType(user.getId(), EmailTokenType.EMAIL_CONFIRMATION)
                     .ifPresent(tokens::delete);
         }

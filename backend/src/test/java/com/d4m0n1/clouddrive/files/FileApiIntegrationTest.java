@@ -13,7 +13,10 @@ import com.d4m0n1.clouddrive.TestcontainersConfiguration;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
+import com.d4m0n1.clouddrive.MailTestConfiguration.RecordingMailClient;
 import com.d4m0n1.clouddrive.files.repository.NodeRepository;
+import com.d4m0n1.clouddrive.sharing.repository.AccessGrantRepository;
+import com.d4m0n1.clouddrive.sharing.repository.PublicLinkRepository;
 import com.d4m0n1.clouddrive.files.repository.StorageDeletionRepository;
 import com.d4m0n1.clouddrive.files.repository.UploadRepository;
 import com.d4m0n1.clouddrive.files.service.StorageDeletionProcessor;
@@ -25,6 +28,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,6 +120,17 @@ class FileApiIntegrationTest {
     @Autowired
     private StorageDeletionProcessor deletionProcessor;
 
+    private static final Pattern TOKEN_PATTERN = Pattern.compile("/confirm#token=([A-Za-z0-9_-]+)");
+
+    @Autowired
+    private PublicLinkRepository links;
+
+    @Autowired
+    private AccessGrantRepository grants;
+
+    @Autowired
+    private RecordingMailClient mailClient;
+
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     @BeforeEach
@@ -123,8 +139,11 @@ class FileApiIntegrationTest {
         sessions.deleteAll();
         deletions.deleteAll();
         uploads.deleteAll();
+        links.deleteAll();
+        grants.deleteAll();
         nodes.deleteAll();
         users.deleteAll();
+        mailClient.clear();
     }
 
     @Test
@@ -281,6 +300,95 @@ class FileApiIntegrationTest {
         mockMvc.perform(get("/api/v1/quota").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reservedBytes").value(0));
+    }
+
+    @Test
+    void granteeCanDownloadSharedFileAndStrangerCannot() throws Exception {
+        Cookie owner = register("owner@example.com", "Owner", "correct-horse");
+        confirmLatestEmail();
+        Cookie grantee = register("grantee@example.com", "Grantee", "correct-horse");
+        confirmLatestEmail();
+        Cookie stranger = register("stranger@example.com", "Stranger", "correct-horse");
+        confirmLatestEmail();
+
+        String rootId = readId(mockMvc.perform(get("/api/v1/nodes/root").cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        byte[] payload = "shared".getBytes(StandardCharsets.UTF_8);
+        JsonNode initiated = jsonMapper.readTree(mockMvc.perform(post("/api/v1/uploads")
+                        .with(csrf())
+                        .cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "parentId": "%s",
+                                  "name": "shared.txt",
+                                  "sizeBytes": %d,
+                                  "contentType": "text/plain"
+                                }
+                                """.formatted(rootId, payload.length)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+
+        httpClient.send(
+                HttpRequest.newBuilder(URI.create(initiated.get("uploadUrl").asString()))
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Content-Type", "text/plain")
+                        .PUT(HttpRequest.BodyPublishers.ofByteArray(payload))
+                        .build(),
+                HttpResponse.BodyHandlers.discarding());
+
+        String fileId = readId(mockMvc.perform(post("/api/v1/uploads/" + initiated.get("uploadId").asString() + "/complete")
+                        .with(csrf())
+                        .cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn());
+
+        mockMvc.perform(post("/api/v1/nodes/" + fileId + "/grants")
+                        .with(csrf())
+                        .cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"recipient":"Grantee"}
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/shared/nodes/" + fileId + "/download").cookie(stranger))
+                .andExpect(status().isNotFound());
+
+        JsonNode download = jsonMapper.readTree(mockMvc.perform(get("/api/v1/shared/nodes/" + fileId + "/download")
+                        .cookie(grantee))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        HttpResponse<byte[]> body = httpClient.send(
+                HttpRequest.newBuilder(URI.create(download.get("downloadUrl").asString()))
+                        .timeout(Duration.ofSeconds(30))
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(body.statusCode()).isEqualTo(200);
+        assertThat(body.body()).isEqualTo(payload);
+        assertThat(users.findAll().stream()
+                .filter(user -> user.getEmail().equals("grantee@example.com"))
+                .findFirst()
+                .orElseThrow()
+                .getUsedBytes()).isZero();
+    }
+
+    private void confirmLatestEmail() throws Exception {
+        Matcher matcher = TOKEN_PATTERN.matcher(mailClient.lastMessage().textBody());
+        assertThat(matcher.find()).isTrue();
+        mockMvc.perform(post("/api/v1/auth/confirm-email")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s"}
+                                """.formatted(matcher.group(1))))
+                .andExpect(status().isNoContent());
     }
 
     private Cookie register(String email, String nickname, String password) throws Exception {

@@ -4,6 +4,7 @@ import com.d4m0n1.clouddrive.auth.security.AuthSupport;
 import com.d4m0n1.clouddrive.auth.security.UserPrincipal;
 import com.d4m0n1.clouddrive.files.service.NodeService;
 import com.d4m0n1.clouddrive.files.service.TrashService;
+import com.d4m0n1.clouddrive.sharing.web.SharedNodes;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -23,22 +24,24 @@ public class NodeController {
 
     private final NodeService nodes;
     private final TrashService trash;
+    private final SharedNodes sharedNodes;
 
-    public NodeController(NodeService nodes, TrashService trash) {
+    public NodeController(NodeService nodes, TrashService trash, SharedNodes sharedNodes) {
         this.nodes = nodes;
         this.trash = trash;
+        this.sharedNodes = sharedNodes;
     }
 
     @GetMapping("/root")
     public NodeResponse root() {
         UserPrincipal user = AuthSupport.requireUser();
-        return nodes.getRoot(user.id());
+        return sharedNodes.apply(nodes.getRoot(user.id()));
     }
 
     @GetMapping("/{folderId}/children")
     public NodeListResponse children(@PathVariable UUID folderId) {
         UserPrincipal user = AuthSupport.requireUser();
-        return nodes.listChildren(user.id(), folderId);
+        return sharedNodes.apply(nodes.listChildren(user.id(), folderId));
     }
 
     @PostMapping("/{parentId}/folders")
@@ -47,7 +50,7 @@ public class NodeController {
             @PathVariable UUID parentId,
             @Valid @RequestBody CreateFolderRequest request) {
         UserPrincipal user = AuthSupport.requireUser();
-        return nodes.createFolder(user.id(), parentId, request.name());
+        return sharedNodes.apply(nodes.createFolder(user.id(), parentId, request.name()));
     }
 
     @PatchMapping("/{id}")
@@ -55,7 +58,7 @@ public class NodeController {
             @PathVariable UUID id,
             @RequestBody UpdateNodeRequest request) {
         UserPrincipal user = AuthSupport.requireUser();
-        return nodes.update(user.id(), id, request.name(), request.parentId());
+        return sharedNodes.apply(nodes.update(user.id(), id, request.name(), request.parentId()));
     }
 
     @GetMapping("/{id}/download")

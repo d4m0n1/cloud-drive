@@ -13,7 +13,8 @@ public record NodeResponse(
         Long sizeBytes,
         String contentType,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        boolean shared) {
 
     public static NodeResponse from(Node node) {
         return new NodeResponse(
@@ -24,6 +25,12 @@ public record NodeResponse(
                 node.getSizeBytes(),
                 node.getContentType(),
                 node.getCreatedAt(),
-                node.getUpdatedAt());
+                node.getUpdatedAt(),
+                false);
+    }
+
+    public NodeResponse withShared(boolean shared) {
+        return new NodeResponse(
+                id, parentId, type, name, sizeBytes, contentType, createdAt, updatedAt, shared);
     }
 }
