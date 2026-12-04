@@ -62,6 +62,37 @@ class AccountSettingsIntegrationTest {
     }
 
     @Test
+    void changePasswordRejectsWrongCurrentPassword() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse")
+                .getResponse()
+                .getCookie("cd_session");
+
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "wrong-password",
+                                  "newPassword": "new-correct-horse"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid current password"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "login": "damir@example.com",
+                                  "password": "correct-horse"
+                                }
+                                """))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void changePasswordKeepsCurrentSessionAndRevokesOthers() throws Exception {
         Cookie first = register("damir@example.com", "Damir", "correct-horse")
                 .getResponse()
