@@ -173,6 +173,22 @@ class RegistrationIntegrationTest {
     }
 
     @Test
+    void rejectsPasswordMatchingNickname() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "damir@example.com",
+                                  "nickname": "DamirUser",
+                                  "password": "damiruser"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Password must not match the email or nickname"));
+    }
+
+    @Test
     void rejectsPasswordMatchingEmail() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                         .with(csrf())

@@ -261,6 +261,19 @@ class SessionIntegrationTest {
     }
 
     @Test
+    void stateChangingRequestWithoutCsrfIsRejected() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse")
+                .getResponse()
+                .getCookie("cd_session");
+
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(session))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/auth/me").cookie(session))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void revokeUnknownOrForeignSessionReturnsNotFound() throws Exception {
         Cookie sessionCookie = register("damir@example.com", "Damir", "correct-horse")
                 .getResponse()
@@ -306,7 +319,7 @@ class SessionIntegrationTest {
                 .getContentAsString();
         for (JsonNode node : jsonMapper.readTree(body)) {
             if (node.path("current").asBoolean()) {
-                return UUID.fromString(node.path("id").asText());
+                return UUID.fromString(node.path("id").asString());
             }
         }
         throw new IllegalStateException("Current session not found in list response");

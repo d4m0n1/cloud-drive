@@ -326,6 +326,9 @@ class SharingApiIntegrationTest {
                 .andExpect(jsonPath("$.detail").value("Link unavailable"));
         mockMvc.perform(get("/api/v1/shared").cookie(recipient))
                 .andExpect(jsonPath("$.items.length()").value(0));
+        mockMvc.perform(get("/api/v1/auth/me").cookie(owner))
+                .andExpect(status().isUnauthorized());
+        assertThat(sessions.findByUserIdOrderByLastSeenAtDesc(user.getId())).isEmpty();
     }
 
     @Test

@@ -4,22 +4,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.d4m0n1.clouddrive.MailTestConfiguration;
+import com.d4m0n1.clouddrive.MailTestConfiguration.RecordingMailClient;
 import com.d4m0n1.clouddrive.TestcontainersConfiguration;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
-import com.d4m0n1.clouddrive.MailTestConfiguration.RecordingMailClient;
+import com.d4m0n1.clouddrive.common.storage.StorageProperties;
 import com.d4m0n1.clouddrive.files.repository.NodeRepository;
-import com.d4m0n1.clouddrive.sharing.repository.AccessGrantRepository;
-import com.d4m0n1.clouddrive.sharing.repository.PublicLinkRepository;
 import com.d4m0n1.clouddrive.files.repository.StorageDeletionRepository;
 import com.d4m0n1.clouddrive.files.repository.UploadRepository;
 import com.d4m0n1.clouddrive.files.service.StorageDeletionProcessor;
+import com.d4m0n1.clouddrive.files.service.UploadService;
+import com.d4m0n1.clouddrive.sharing.repository.AccessGrantRepository;
+import com.d4m0n1.clouddrive.sharing.repository.PublicLinkRepository;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -28,6 +31,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +52,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -119,6 +126,15 @@ class FileApiIntegrationTest {
 
     @Autowired
     private StorageDeletionProcessor deletionProcessor;
+
+    @Autowired
+    private UploadService uploadService;
+
+    @Autowired
+    private S3Client s3Client;
+
+    @Autowired
+    private StorageProperties storageProperties;
 
     private static final Pattern TOKEN_PATTERN = Pattern.compile("/confirm#token=([A-Za-z0-9_-]+)");
 
@@ -303,6 +319,120 @@ class FileApiIntegrationTest {
     }
 
     @Test
+    void rejectsCompletionWhenUploadedSizeDiffers() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse");
+        String rootId = rootId(session);
+        byte[] payload = "hello-cloud-drive".getBytes(StandardCharsets.UTF_8);
+        JsonNode initiated = initiateUpload(session, rootId, "notes.txt", payload.length);
+        putBytes(initiated.get("uploadUrl").asString(), payload);
+
+        String storageKey = uploads.findById(UUID.fromString(initiated.get("uploadId").asString()))
+                .orElseThrow()
+                .getStorageKey();
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(storageProperties.bucket())
+                        .key(storageKey)
+                        .contentType("text/plain")
+                        .build(),
+                RequestBody.fromString("x"));
+
+        mockMvc.perform(post("/api/v1/uploads/" + initiated.get("uploadId").asString() + "/complete")
+                        .with(csrf())
+                        .cookie(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Uploaded file size does not match"));
+
+        assertThat(uploads.findAll()).isEmpty();
+        assertThat(deletions.findAll()).hasSize(1);
+        mockMvc.perform(get("/api/v1/quota").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservedBytes").value(0))
+                .andExpect(jsonPath("$.usedBytes").value(0));
+    }
+
+    @Test
+    void rejectsCompletionWhenTargetFolderIsGone() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse");
+        String rootId = rootId(session);
+        String folderId = readId(mockMvc.perform(post("/api/v1/nodes/" + rootId + "/folders")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Docs"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        byte[] payload = "notes".getBytes(StandardCharsets.UTF_8);
+        JsonNode initiated = initiateUpload(session, folderId, "notes.txt", payload.length);
+        putBytes(initiated.get("uploadUrl").asString(), payload);
+
+        mockMvc.perform(delete("/api/v1/nodes/" + folderId).with(csrf()).cookie(session))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/uploads/" + initiated.get("uploadId").asString() + "/complete")
+                        .with(csrf())
+                        .cookie(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Target folder is no longer available"));
+
+        assertThat(uploads.findAll()).isEmpty();
+        assertThat(deletions.findAll()).hasSize(1);
+        mockMvc.perform(get("/api/v1/quota").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservedBytes").value(0));
+    }
+
+    @Test
+    void expiredUploadReleasesReservation() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse");
+        initiateUpload(session, rootId(session), "pending.txt", 4);
+
+        mockMvc.perform(get("/api/v1/quota").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservedBytes").value(4));
+
+        uploadService.cleanupExpired(Instant.now().plus(Duration.ofDays(2)));
+        assertThat(uploads.findAll()).isEmpty();
+        assertThat(deletions.findAll()).hasSize(1);
+        mockMvc.perform(get("/api/v1/quota").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservedBytes").value(0));
+    }
+
+    @Test
+    void secondUploadCannotExceedQuotaWhileFirstIsReserved() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse");
+        String rootId = rootId(session);
+        long reserved = 400_000_000L;
+
+        initiateUpload(session, rootId, "first.bin", reserved);
+
+        mockMvc.perform(post("/api/v1/uploads")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "parentId": "%s",
+                                  "name": "second.bin",
+                                  "sizeBytes": 200000000,
+                                  "contentType": "application/octet-stream"
+                                }
+                                """.formatted(rootId)))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.detail").value("Not enough free space"));
+
+        assertThat(uploads.findAll()).hasSize(1);
+        mockMvc.perform(get("/api/v1/quota").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservedBytes").value(reserved))
+                .andExpect(jsonPath("$.usedBytes").value(0));
+    }
+
+    @Test
     void granteeCanDownloadSharedFileAndStrangerCannot() throws Exception {
         Cookie owner = register("owner@example.com", "Owner", "correct-horse");
         confirmLatestEmail();
@@ -357,6 +487,22 @@ class FileApiIntegrationTest {
 
         mockMvc.perform(get("/api/v1/shared/nodes/" + fileId + "/download").cookie(stranger))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/nodes/" + fileId + "/download").cookie(stranger))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("This object no longer exists"));
+        mockMvc.perform(patch("/api/v1/nodes/" + fileId)
+                        .with(csrf())
+                        .cookie(grantee)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"stolen.txt"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("This object no longer exists"));
+        mockMvc.perform(delete("/api/v1/nodes/" + fileId).with(csrf()).cookie(grantee))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("This object no longer exists"));
+        assertThat(nodes.findById(UUID.fromString(fileId))).isPresent();
 
         JsonNode download = jsonMapper.readTree(mockMvc.perform(get("/api/v1/shared/nodes/" + fileId + "/download")
                         .cookie(grantee))
@@ -510,6 +656,42 @@ class FileApiIntegrationTest {
         return readId(mockMvc.perform(post("/api/v1/uploads/" + initiated.get("uploadId").asString() + "/complete")
                         .with(csrf())
                         .cookie(session))
+                .andExpect(status().isOk())
+                .andReturn());
+    }
+
+    private JsonNode initiateUpload(Cookie session, String parentId, String name, long sizeBytes) throws Exception {
+        return jsonMapper.readTree(mockMvc.perform(post("/api/v1/uploads")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "parentId": "%s",
+                                  "name": "%s",
+                                  "sizeBytes": %d,
+                                  "contentType": "text/plain"
+                                }
+                                """.formatted(parentId, name, sizeBytes)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    }
+
+    private void putBytes(String uploadUrl, byte[] payload) throws Exception {
+        HttpResponse<Void> response = httpClient.send(
+                HttpRequest.newBuilder(URI.create(uploadUrl))
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Content-Type", "text/plain")
+                        .PUT(HttpRequest.BodyPublishers.ofByteArray(payload))
+                        .build(),
+                HttpResponse.BodyHandlers.discarding());
+        assertThat(response.statusCode()).isBetween(200, 299);
+    }
+
+    private String rootId(Cookie session) throws Exception {
+        return readId(mockMvc.perform(get("/api/v1/nodes/root").cookie(session))
                 .andExpect(status().isOk())
                 .andReturn());
     }

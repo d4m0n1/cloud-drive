@@ -102,7 +102,9 @@ public class UploadService {
         return new InitiateUploadResponse(upload.getId(), uploadUrl, expiresAt);
     }
 
-    @Transactional
+    // A rejected upload must drop its row and release the quota reservation.
+    // ApiException is the HTTP response for that rejection, so it must not roll the cleanup back.
+    @Transactional(noRollbackFor = ApiException.class)
     public NodeResponse complete(UUID ownerId, UUID uploadId) {
         User user = lockUser(ownerId);
         Instant now = Instant.now();
