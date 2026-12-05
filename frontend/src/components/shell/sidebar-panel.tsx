@@ -8,9 +8,11 @@ import {
   Users,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import { NavLink } from "react-router"
+import { NavLink, useLocation } from "react-router"
 
 import { isQuotaExceeded, quotaQuery } from "@/api/quota"
+import { useDriveCommands } from "@/components/drive/drive-commands"
+import { isDrivePath } from "@/lib/disk-path"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { formatBytes } from "@/lib/format-bytes"
@@ -22,8 +24,13 @@ type SidebarPanelProps = {
 
 export function SidebarPanel({ onNavigate }: SidebarPanelProps) {
   const messages = useMessages()
+  const location = useLocation()
+  const commands = useDriveCommands()
   const quota = useQuery(quotaQuery)
   const uploadsBlocked = quota.data ? isQuotaExceeded(quota.data) : false
+  const waitingForFolder =
+    isDrivePath(location.pathname) && commands.folderId === null
+  const actionsDisabled = uploadsBlocked || waitingForFolder
 
   const sections: {
     to: string
@@ -43,7 +50,8 @@ export function SidebarPanel({ onNavigate }: SidebarPanelProps) {
         <Button
           type="button"
           className="w-full justify-start"
-          disabled={uploadsBlocked}
+          disabled={actionsDisabled}
+          onClick={commands.requestUpload}
         >
           <Upload />
           {messages.uploadFile}
@@ -52,7 +60,8 @@ export function SidebarPanel({ onNavigate }: SidebarPanelProps) {
           type="button"
           variant="outline"
           className="w-full justify-start"
-          disabled={uploadsBlocked}
+          disabled={actionsDisabled}
+          onClick={commands.requestCreateFolder}
         >
           <FolderPlus />
           {messages.createFolder}
