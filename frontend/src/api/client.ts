@@ -8,6 +8,8 @@ export type ProblemDetail = {
   status?: number
   detail?: string
   instance?: string
+  blockedUntil?: string
+  blockReason?: string | null
 }
 
 export class ApiError extends Error {
