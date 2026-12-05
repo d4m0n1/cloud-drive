@@ -121,6 +121,25 @@ export const ru = {
   breadcrumbs: "Путь",
   chooseFolder: "Выберите папку",
   dropFiles: "Отпустите файлы, чтобы загрузить",
+  originalPath: "Исходный путь",
+  deletedColumn: "Удалён",
+  timeLeftColumn: "Осталось",
+  timeLeftSoon: "Меньше часа",
+  timeLeftHours: "{count} ч",
+  timeLeftDays: "{count} д",
+  emptyTrash: "Очистить корзину",
+  trashEmpty: "Корзина пуста",
+  restore: "Восстановить",
+  deletePermanently: "Удалить навсегда",
+  restored: "Восстановлено",
+  deletedPermanently: "Удалено навсегда",
+  trashEmptied: "Корзина очищена",
+  couldNotLoadTrash: "Не удалось открыть корзину",
+  confirmDeleteTitle: "Удалить навсегда?",
+  confirmDeleteBody: "«{name}» будет удалено без возможности восстановления.",
+  confirmEmptyTitle: "Очистить корзину?",
+  confirmEmptyBody:
+    "Все объекты в корзине будут удалены без возможности восстановления.",
 }
 
 export type Messages = typeof ru
