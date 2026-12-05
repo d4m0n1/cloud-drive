@@ -21,3 +21,19 @@ Backend local profile:
 cd backend
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
+
+## Frontend
+
+Node.js 22.12 or newer. The dev server is http://localhost:5173 and proxies `/api` to the backend on port 8080, so the session cookie and the CSRF cookie stay on one origin. UI components are added with `npx shadcn@latest add <name>` from `frontend/`.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
