@@ -3,19 +3,45 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter } from "react-router"
 
+import { ApiError } from "@/api/client"
+import { LoadingBar } from "@/components/loading-bar"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
+import { ToasterProvider } from "@/components/toaster"
+import { LocaleSync } from "@/locales/locale-sync"
 import App from "./App.tsx"
 import "./index.css"
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) => {
+        if (
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408 &&
+          error.status !== 429
+        ) {
+          return false
+        }
+
+        return failureCount < 2
+      },
+    },
+  },
+})
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <ToasterProvider>
+          <LocaleSync />
+          <LoadingBar />
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </ToasterProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>

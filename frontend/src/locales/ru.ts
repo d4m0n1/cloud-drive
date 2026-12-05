@@ -1,0 +1,25 @@
+export const ru = {
+  uploadFile: "Загрузить файл",
+  createFolder: "Создать папку",
+  myDrive: "Мой диск",
+  sharedWithMe: "Доступные мне",
+  trash: "Корзина",
+  settings: "Настройки",
+  usedSpace: "Занято {used} из {total}",
+  theme: "Тема",
+  themeLight: "Светлая",
+  themeDark: "Тёмная",
+  themeSystem: "Как в системе",
+  accountMenu: "Меню аккаунта",
+  signOut: "Выйти",
+  signedOut: "Вы вышли",
+  signOutFailed: "Не удалось выйти",
+  openMenu: "Открыть меню",
+  close: "Закрыть",
+  sections: "Разделы",
+  loading: "Загрузка",
+  notification: "Уведомление",
+  notifications: "Уведомления ({hotkey})",
+}
+
+export type Messages = typeof ru
