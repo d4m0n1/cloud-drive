@@ -1,0 +1,25 @@
+import type { Messages } from "@/locales/ru"
+
+export const en = {
+  uploadFile: "Upload file",
+  createFolder: "Create folder",
+  myDrive: "My drive",
+  sharedWithMe: "Shared with me",
+  trash: "Trash",
+  settings: "Settings",
+  usedSpace: "{used} of {total} used",
+  theme: "Theme",
+  themeLight: "Light",
+  themeDark: "Dark",
+  themeSystem: "System",
+  accountMenu: "Account menu",
+  signOut: "Sign out",
+  signedOut: "Signed out",
+  signOutFailed: "Could not sign out",
+  openMenu: "Open menu",
+  close: "Close",
+  sections: "Sections",
+  loading: "Loading",
+  notification: "Notification",
+  notifications: "Notifications ({hotkey})",
+} satisfies Messages
