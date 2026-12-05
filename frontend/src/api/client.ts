@@ -43,7 +43,11 @@ export function readCookie(name: string): string | null {
   return null
 }
 
-export async function api<T>(path: string, init: ApiRequest = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: ApiRequest = {},
+  attempt = 0
+): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase()
   const headers = new Headers(init.headers)
   if (!headers.has("Accept")) {
@@ -70,6 +74,15 @@ export async function api<T>(path: string, init: ApiRequest = {}): Promise<T> {
     const problem = isProblemDetail(payload)
       ? payload
       : { status: response.status, title: response.statusText }
+    // A parallel GET can rotate the CSRF cookie after this request was built.
+    // The rejection writes a new cookie, so the same call can succeed once.
+    if (
+      attempt === 0 &&
+      response.status === 403 &&
+      problem.detail === "Invalid CSRF token"
+    ) {
+      return api(path, init, 1)
+    }
     throw new ApiError(response.status, problem)
   }
 

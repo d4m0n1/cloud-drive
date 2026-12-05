@@ -48,5 +48,35 @@ export function detailMessage(detail: string | undefined, messages: Messages) {
   if (detail === "This object no longer exists") {
     return messages.objectGone
   }
+  if (detail === "Link unavailable") {
+    return messages.linkUnavailable
+  }
+  if (detail === "Invalid nickname") {
+    return messages.nicknameInvalid
+  }
+  if (detail === "Invalid email") {
+    return messages.emailInvalid
+  }
+  if (detail === "You cannot share with yourself") {
+    return messages.cannotShareSelf
+  }
+  if (detail === "Access already granted") {
+    return messages.accessAlreadyGranted
+  }
+  if (detail === "User not found") {
+    return messages.userNotFound
+  }
+  if (detail === "Restore the object before sharing") {
+    return messages.restoreBeforeShare
+  }
+  if (detail === "Confirm your email to share") {
+    return messages.confirmEmailToShare
+  }
+  if (detail === "Confirm your email to open shared files") {
+    return messages.confirmEmailToOpenShared
+  }
+  if (detail === "Too many requests. Try again later.") {
+    return messages.tooManyRequests
+  }
   return messages.requestFailed
 }

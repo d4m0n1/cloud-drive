@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from "@/pages/forgot-password-page"
 import { LandingPage } from "@/pages/landing-page"
 import { LegalPage } from "@/pages/legal-page"
 import { LoginPage } from "@/pages/login-page"
+import { PublicPage } from "@/pages/public-page"
 import { RegisterPage } from "@/pages/register-page"
 import { ResetPasswordPage } from "@/pages/reset-password-page"
 import { SettingsPage } from "@/pages/settings-page"
@@ -39,11 +40,15 @@ export default function App() {
       <Route path="confirm" element={<ConfirmPage />} />
       <Route path="terms" element={<LegalPage document="terms" />} />
       <Route path="privacy" element={<LegalPage document="privacy" />} />
+      <Route path="s/:token" element={<PublicPage />} />
+      <Route path="s/:token/*" element={<PublicPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route path="disk" element={<DrivePage />} />
           <Route path="disk/*" element={<DrivePage />} />
           <Route path="shared" element={<SharedPage />} />
+          <Route path="shared/:rootId" element={<SharedPage />} />
+          <Route path="shared/:rootId/*" element={<SharedPage />} />
           <Route path="trash" element={<TrashPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
