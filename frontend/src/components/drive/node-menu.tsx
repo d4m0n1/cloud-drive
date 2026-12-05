@@ -50,15 +50,14 @@ export function NodeMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        {node.type === "FOLDER" ? (
-          <DropdownMenuItem
-            onSelect={() => {
-              onOpen()
-            }}
-          >
-            {messages.openFolder}
-          </DropdownMenuItem>
-        ) : (
+        <DropdownMenuItem
+          onSelect={() => {
+            onOpen()
+          }}
+        >
+          {messages.openFolder}
+        </DropdownMenuItem>
+        {node.type === "FILE" ? (
           <DropdownMenuItem
             onSelect={() => {
               onDownload()
@@ -66,7 +65,7 @@ export function NodeMenu({
           >
             {messages.download}
           </DropdownMenuItem>
-        )}
+        ) : null}
         <DropdownMenuItem
           onSelect={() => {
             onRename()

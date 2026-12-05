@@ -59,6 +59,15 @@ export function previewNode(id: string) {
   return api<{ previewUrl: string }>(`/api/v1/nodes/${id}/preview`)
 }
 
+export function previewQuery(id: string) {
+  return queryOptions({
+    queryKey: ["nodes", id, "preview"],
+    queryFn: () => previewNode(id),
+    retry: false,
+    staleTime: 60_000,
+  })
+}
+
 export function initiateUpload(body: {
   parentId: string
   name: string

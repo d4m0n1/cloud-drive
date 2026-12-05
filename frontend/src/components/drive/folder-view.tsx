@@ -7,7 +7,7 @@ import {
   childrenQuery,
   deleteNode,
   downloadNode,
-  previewNode,
+  previewQuery,
   updateNode,
   type DriveNode,
 } from "@/api/nodes"
@@ -17,6 +17,7 @@ import {
   useDriveCommands,
   useUploadNotice,
 } from "@/components/drive/drive-commands"
+import { FilePreviewDialog } from "@/components/drive/file-preview-dialog"
 import {
   invalidateMovedFolders,
   MoveDialog,
@@ -28,8 +29,9 @@ import { useToast } from "@/components/toaster"
 import { Button } from "@/components/ui/button"
 import { driveError } from "@/lib/drive-error"
 import { diskPath } from "@/lib/disk-path"
+import { formatDateTime } from "@/lib/format-date"
 import { formatBytes } from "@/lib/format-bytes"
-import { PREVIEW_IMAGE_BYTES } from "@/lib/node-names"
+import { previewKind } from "@/lib/preview-kind"
 import { cn } from "@/lib/utils"
 import { useLocale, useMessages } from "@/locales/use-messages"
 
@@ -56,6 +58,7 @@ export function FolderView({
   const notice = useUploadNotice()
   const [view, setView] = useState<"table" | "grid">(readView)
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
   const [renameNode, setRenameNode] = useState<DriveNode | null>(null)
   const [renameError, setRenameError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
@@ -64,6 +67,11 @@ export function FolderView({
   const dragDepth = useRef(0)
   const folder = crumbs[crumbs.length - 1]
   const segments = crumbs.slice(1).map((crumb) => crumb.name)
+  const files = items?.filter((item) => item.type === "FILE") ?? []
+  const preview = files.find((file) => file.id === previewId) ?? null
+  const location = crumbs
+    .map((crumb, index) => (index === 0 ? messages.myDrive : crumb.name))
+    .join(" / ")
   const blocked = quota.data ? isQuotaExceeded(quota.data) : false
   const coarse = window.matchMedia("(pointer: coarse)").matches
 
@@ -72,10 +80,12 @@ export function FolderView({
     setView(next)
   }
 
-  function openFolder(node: DriveNode) {
+  function openNode(node: DriveNode) {
     if (node.type === "FOLDER") {
       navigate(diskPath([...segments, node.name]))
+      return
     }
+    setPreviewId(node.id)
   }
 
   function download(node: DriveNode) {
@@ -99,6 +109,7 @@ export function FolderView({
         await queryClient.invalidateQueries({
           queryKey: childrenQuery(folder.id).queryKey,
         })
+        setPreviewId((current) => (current === node.id ? null : current))
         toast({ title: messages.movedToTrash, variant: "success" })
       })
       .catch((error: unknown) => {
@@ -119,7 +130,7 @@ export function FolderView({
   }
 
   const actions = {
-    onOpen: openFolder,
+    onOpen: openNode,
     onDownload: download,
     onRename: (node: DriveNode) => {
       setRenameError(null)
@@ -277,11 +288,11 @@ export function FolderView({
                   key={node.id}
                   className="border-b last:border-b-0"
                   onDoubleClick={() => {
-                    openFolder(node)
+                    openNode(node)
                   }}
                   onClick={() => {
                     if (coarse) {
-                      openFolder(node)
+                      openNode(node)
                     }
                   }}
                   onContextMenu={(event) => {
@@ -307,7 +318,7 @@ export function FolderView({
                       : "—"}
                   </td>
                   <td className="px-2 py-2 text-muted-foreground">
-                    {formatModified(node.updatedAt, locale)}
+                    {formatDateTime(node.updatedAt, locale)}
                   </td>
                   <td className="px-2 py-2 text-right">
                     <NodeMenu
@@ -317,7 +328,7 @@ export function FolderView({
                         setMenuId(open ? node.id : null)
                       }}
                       onOpen={() => {
-                        openFolder(node)
+                        openNode(node)
                       }}
                       onDownload={() => {
                         download(node)
@@ -345,11 +356,11 @@ export function FolderView({
               key={node.id}
               className="relative flex flex-col items-center gap-2 rounded-lg border p-3 text-center"
               onDoubleClick={() => {
-                openFolder(node)
+                openNode(node)
               }}
               onClick={() => {
                 if (coarse) {
-                  openFolder(node)
+                  openNode(node)
                 }
               }}
               onContextMenu={(event) => {
@@ -365,7 +376,7 @@ export function FolderView({
                     setMenuId(open ? node.id : null)
                   }}
                   onOpen={() => {
-                    openFolder(node)
+                    openNode(node)
                   }}
                   onDownload={() => {
                     download(node)
@@ -395,6 +406,23 @@ export function FolderView({
           ))}
         </ul>
       )}
+      {preview ? (
+        <FilePreviewDialog
+          node={preview}
+          files={files}
+          location={location}
+          onClose={() => {
+            setPreviewId(null)
+          }}
+          onSelect={setPreviewId}
+          onDownload={() => {
+            download(preview)
+          }}
+          onDelete={() => {
+            remove(preview)
+          }}
+        />
+      ) : null}
       {renameNode ? (
         <NameDialog
           title={messages.rename}
@@ -443,18 +471,10 @@ export function FolderView({
 }
 
 function GridPreview({ node }: { node: DriveNode }) {
-  const image =
-    node.type === "FILE" &&
-    node.contentType !== null &&
-    node.contentType.startsWith("image/") &&
-    node.sizeBytes !== null &&
-    node.sizeBytes <= PREVIEW_IMAGE_BYTES
+  const image = previewKind(node) === "image"
   const preview = useQuery({
-    queryKey: ["nodes", node.id, "preview"],
-    queryFn: () => previewNode(node.id),
+    ...previewQuery(node.id),
     enabled: image,
-    retry: false,
-    staleTime: 60_000,
   })
 
   if (preview.data) {
@@ -472,17 +492,6 @@ function GridPreview({ node }: { node: DriveNode }) {
 
 function readView(): "table" | "grid" {
   return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "table"
-}
-
-function formatModified(value: string, locale: "ru" | "en") {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-  return new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date)
 }
 
 function hasFiles(data: DataTransfer) {

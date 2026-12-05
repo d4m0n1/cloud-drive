@@ -1,7 +1,6 @@
 const FORBIDDEN = /[/\\:*?"<>|]/
 
 export const MAX_FILE_BYTES = 500_000_000
-export const PREVIEW_IMAGE_BYTES = 20_000_000
 
 export function nameProblem(value: string) {
   if (value.length === 0) {
