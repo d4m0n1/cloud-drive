@@ -25,6 +25,7 @@ import {
 import { NameDialog } from "@/components/drive/name-dialog"
 import { NodeIcon } from "@/components/drive/node-icon"
 import { NodeMenu } from "@/components/drive/node-menu"
+import { ShareDialog } from "@/components/share/share-dialog"
 import { useToast } from "@/components/toaster"
 import { Button } from "@/components/ui/button"
 import { driveError } from "@/lib/drive-error"
@@ -59,6 +60,7 @@ export function FolderView({
   const [view, setView] = useState<"table" | "grid">(readView)
   const [menuId, setMenuId] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const [shareNode, setShareNode] = useState<DriveNode | null>(null)
   const [renameNode, setRenameNode] = useState<DriveNode | null>(null)
   const [renameError, setRenameError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
@@ -110,6 +112,7 @@ export function FolderView({
           queryKey: childrenQuery(folder.id).queryKey,
         })
         setPreviewId((current) => (current === node.id ? null : current))
+        setShareNode((current) => (current?.id === node.id ? null : current))
         toast({ title: messages.movedToTrash, variant: "success" })
       })
       .catch((error: unknown) => {
@@ -137,6 +140,7 @@ export function FolderView({
       setRenameNode(node)
     },
     onMove: setMoveNode,
+    onShare: setShareNode,
     onDelete: remove,
   }
 
@@ -339,6 +343,9 @@ export function FolderView({
                       onMove={() => {
                         actions.onMove(node)
                       }}
+                      onShare={() => {
+                        actions.onShare(node)
+                      }}
                       onDelete={() => {
                         actions.onDelete(node)
                       }}
@@ -387,6 +394,9 @@ export function FolderView({
                   onMove={() => {
                     actions.onMove(node)
                   }}
+                  onShare={() => {
+                    actions.onShare(node)
+                  }}
                   onDelete={() => {
                     actions.onDelete(node)
                   }}
@@ -412,11 +422,17 @@ export function FolderView({
           files={files}
           location={location}
           onClose={() => {
+            if (shareNode !== null) {
+              return
+            }
             setPreviewId(null)
           }}
           onSelect={setPreviewId}
           onDownload={() => {
             download(preview)
+          }}
+          onShare={() => {
+            setShareNode(preview)
           }}
           onDelete={() => {
             remove(preview)
@@ -452,6 +468,20 @@ export function FolderView({
               .finally(() => {
                 setRenaming(false)
               })
+          }}
+        />
+      ) : null}
+      {shareNode ? (
+        <ShareDialog
+          key={shareNode.id}
+          node={shareNode}
+          onClose={() => {
+            setShareNode(null)
+          }}
+          onChanged={() => {
+            void queryClient.invalidateQueries({
+              queryKey: childrenQuery(folder.id).queryKey,
+            })
           }}
         />
       ) : null}

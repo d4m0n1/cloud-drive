@@ -140,6 +140,33 @@ export const ru = {
   confirmEmptyTitle: "Очистить корзину?",
   confirmEmptyBody:
     "Все объекты в корзине будут удалены без возможности восстановления.",
+  share: "Поделиться",
+  accessByLink: "Доступ по ссылке",
+  copy: "Копировать",
+  linkCopied: "Ссылка скопирована",
+  removeAccess: "Убрать",
+  disableLink: "Отключить ссылку",
+  disableLinkTitle: "Отключить ссылку?",
+  disableLinkBody: "Ссылка перестанет работать.",
+  revokeAccessTitle: "Закрыть доступ?",
+  revokeAccessBody: "«{name}» потеряет доступ.",
+  removeFromList: "Убрать из списка",
+  removeFromListTitle: "Убрать из списка?",
+  removeFromListBody: "Вы потеряете доступ к «{name}».",
+  cannotShareSelf: "Себе открыть доступ нельзя",
+  accessAlreadyGranted: "Доступ уже есть",
+  userNotFound: "Пользователь не найден",
+  restoreBeforeShare: "Сначала восстановите объект из корзины",
+  confirmEmailToShare: "Подтвердите почту, чтобы делиться.",
+  confirmEmailToOpenShared:
+    "Подтвердите почту, чтобы открывать доступные вам файлы.",
+  tooManyRequests: "Слишком много запросов. Попробуйте позже.",
+  ownerColumn: "Владелец",
+  grantedColumn: "Доступ",
+  sharedEmpty: "Вам пока ничего не открывали",
+  couldNotLoadShared: "Не удалось открыть раздел",
+  linkUnavailable: "Ссылка недоступна",
+  storeYourFiles: "Храните файлы в cloud-drive",
 }
 
 export type Messages = typeof ru

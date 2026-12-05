@@ -18,6 +18,7 @@ export function NodeMenu({
   onDownload,
   onRename,
   onMove,
+  onShare,
   onDelete,
 }: {
   node: DriveNode
@@ -27,6 +28,7 @@ export function NodeMenu({
   onDownload: () => void
   onRename: () => void
   onMove: () => void
+  onShare: () => void
   onDelete: () => void
 }) {
   const messages = useMessages()
@@ -79,6 +81,13 @@ export function NodeMenu({
           }}
         >
           {messages.move}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            onShare()
+          }}
+        >
+          {messages.share}
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"

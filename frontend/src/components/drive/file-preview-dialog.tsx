@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 
 import { ApiError } from "@/api/client"
-import { previewQuery, type DriveNode } from "@/api/nodes"
+import { previewNode, previewQuery, type DriveNode } from "@/api/nodes"
 import { NodeIcon } from "@/components/drive/node-icon"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,6 +26,9 @@ export function FilePreviewDialog({
   onSelect,
   onDownload,
   onDelete,
+  onShare,
+  loadPreview = previewNode,
+  previewScope = "owner",
 }: {
   node: DriveNode
   files: DriveNode[]
@@ -33,14 +36,16 @@ export function FilePreviewDialog({
   onClose: () => void
   onSelect: (id: string) => void
   onDownload: () => void
-  onDelete: () => void
+  onDelete?: () => void
+  onShare?: () => void
+  loadPreview?: (id: string) => Promise<{ previewUrl: string }>
+  previewScope?: string
 }) {
   const messages = useMessages()
   const locale = useLocale()
   const index = files.findIndex((file) => file.id === node.id)
   const previous = index > 0 ? files[index - 1] : null
   const next = index >= 0 && index < files.length - 1 ? files[index + 1] : null
-  const kind = previewKind(node)
   const format = fileFormat(node.name, node.contentType) ?? "—"
   const size =
     node.sizeBytes === null ? "—" : formatBytes(node.sizeBytes, locale)
@@ -85,15 +90,11 @@ export function FilePreviewDialog({
         <DialogHeader className="min-w-0">
           <DialogTitle className="truncate">{node.name}</DialogTitle>
         </DialogHeader>
-        <div className="relative h-[min(24rem,45dvh)] overflow-hidden rounded-lg bg-muted">
-          {kind === null ? (
-            <Centered>
-              <NodeIcon node={node} className="size-16" />
-            </Centered>
-          ) : (
-            <PreviewBody key={node.id} node={node} kind={kind} />
-          )}
-        </div>
+        <FilePreviewStage
+          node={node}
+          loadPreview={loadPreview}
+          previewScope={previewScope}
+        />
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
           <dt className="text-muted-foreground">{messages.sizeColumn}</dt>
           <dd>{size}</dd>
@@ -141,9 +142,16 @@ export function FilePreviewDialog({
             <Button type="button" onClick={onDownload}>
               {messages.download}
             </Button>
-            <Button type="button" variant="destructive" onClick={onDelete}>
-              {messages.delete}
-            </Button>
+            {onShare ? (
+              <Button type="button" variant="outline" onClick={onShare}>
+                {messages.share}
+              </Button>
+            ) : null}
+            {onDelete ? (
+              <Button type="button" variant="destructive" onClick={onDelete}>
+                {messages.delete}
+              </Button>
+            ) : null}
             <DialogClose asChild>
               <Button type="button" variant="outline">
                 {messages.close}
@@ -156,10 +164,59 @@ export function FilePreviewDialog({
   )
 }
 
-function PreviewBody({ node, kind }: { node: DriveNode; kind: PreviewKind }) {
+export function FilePreviewStage({
+  node,
+  loadPreview = previewNode,
+  previewScope = "owner",
+}: {
+  node: DriveNode
+  loadPreview?: (id: string) => Promise<{ previewUrl: string }>
+  previewScope?: string
+}) {
+  const kind = previewKind(node)
+
+  return (
+    <div className="relative h-[min(24rem,45dvh)] overflow-hidden rounded-lg bg-muted">
+      {kind === null ? (
+        <Centered>
+          <NodeIcon node={node} className="size-16" />
+        </Centered>
+      ) : (
+        <PreviewBody
+          key={node.id}
+          node={node}
+          kind={kind}
+          loadPreview={loadPreview}
+          previewScope={previewScope}
+        />
+      )}
+    </div>
+  )
+}
+
+function PreviewBody({
+  node,
+  kind,
+  loadPreview,
+  previewScope,
+}: {
+  node: DriveNode
+  kind: PreviewKind
+  loadPreview: (id: string) => Promise<{ previewUrl: string }>
+  previewScope: string
+}) {
   const messages = useMessages()
   const [broken, setBroken] = useState(false)
-  const preview = useQuery(previewQuery(node.id))
+  const preview = useQuery(
+    previewScope === "owner"
+      ? previewQuery(node.id)
+      : {
+          queryKey: ["preview", previewScope, node.id],
+          queryFn: () => loadPreview(node.id),
+          retry: false,
+          staleTime: 60_000,
+        }
+  )
   const url = preview.data?.previewUrl
   const refused =
     preview.error instanceof ApiError && preview.error.status === 400
