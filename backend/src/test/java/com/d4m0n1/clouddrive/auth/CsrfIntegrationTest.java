@@ -16,12 +16,21 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+/**
+ * {@code .with(csrf())} replaces the {@link CsrfFilter} repository with a session-based
+ * test double and leaves that double in the cached application context. This class needs
+ * the real cookie repository, so it starts from a context those tests have not mutated.
+ */
 @Import({TestcontainersConfiguration.class, MailTestConfiguration.class})
 @SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = ClassMode.BEFORE_CLASS)
 class CsrfIntegrationTest {
 
     @Autowired
