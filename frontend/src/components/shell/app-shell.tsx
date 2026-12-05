@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query"
 import { Menu, X } from "lucide-react"
-import { useState } from "react"
-import { Outlet } from "react-router"
+import { useEffect, useState } from "react"
+import { Outlet, useLocation, useNavigate } from "react-router"
 
+import { currentUserQuery } from "@/api/auth"
 import { SidebarPanel } from "@/components/shell/sidebar-panel"
 import { ThemeMenu } from "@/components/shell/theme-menu"
+import { UnconfirmedEmail } from "@/components/shell/unconfirmed-email"
 import { UserMenu } from "@/components/shell/user-menu"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +19,26 @@ import { useMessages } from "@/locales/use-messages"
 
 export function AppShell() {
   const messages = useMessages()
+  const user = useQuery(currentUserQuery)
+  const location = useLocation()
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmEmailOpen, setConfirmEmailOpen] = useState(() => {
+    const state = location.state as { confirmEmail?: boolean } | null
+    return Boolean(state?.confirmEmail)
+  })
+
+  useEffect(() => {
+    const state = location.state as { confirmEmail?: boolean } | null
+    if (!state?.confirmEmail) {
+      return
+    }
+
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: null,
+    })
+  }, [location.pathname, location.search, location.state, navigate])
 
   return (
     <div className="flex min-h-svh">
@@ -69,6 +91,13 @@ export function AppShell() {
             <UserMenu />
           </div>
         </header>
+        {user.data && user.data.emailConfirmedAt === null ? (
+          <UnconfirmedEmail
+            createdAt={user.data.createdAt}
+            dialogOpen={confirmEmailOpen}
+            onDialogOpenChange={setConfirmEmailOpen}
+          />
+        ) : null}
         <main className="flex-1 p-4 md:p-6">
           <Outlet />
         </main>

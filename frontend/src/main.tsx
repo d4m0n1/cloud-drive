@@ -7,6 +7,7 @@ import { ApiError } from "@/api/client"
 import { LoadingBar } from "@/components/loading-bar"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { ToasterProvider } from "@/components/toaster"
+import { LocaleProvider } from "@/locales/locale-provider"
 import { LocaleSync } from "@/locales/locale-sync"
 import App from "./App.tsx"
 import "./index.css"
@@ -35,13 +36,15 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <ToasterProvider>
-          <LocaleSync />
-          <LoadingBar />
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </ToasterProvider>
+        <LocaleProvider>
+          <ToasterProvider>
+            <LocaleSync />
+            <LoadingBar />
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </ToasterProvider>
+        </LocaleProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>
