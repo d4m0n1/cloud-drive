@@ -11,6 +11,7 @@ import org.springframework.validation.annotation.Validated;
 public record StorageProperties(
         boolean enabled,
         @NotBlank String endpoint,
+        String publicEndpoint,
         @NotBlank String region,
         @NotBlank String bucket,
         @NotBlank String accessKey,
@@ -19,4 +20,15 @@ public record StorageProperties(
         boolean createBucket,
         @NotNull Duration uploadUrlTtl,
         @NotNull Duration downloadUrlTtl) {
+
+    /**
+     * Address embedded in presigned URLs. The browser opens these, so this can
+     * differ from {@code endpoint} when the API reaches storage on an internal host.
+     */
+    public String presignEndpoint() {
+        if (publicEndpoint == null || publicEndpoint.isBlank()) {
+            return endpoint;
+        }
+        return publicEndpoint;
+    }
 }
