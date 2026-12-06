@@ -9,13 +9,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { isLocale } from "@/locales/locale"
-import { useGuestLocale } from "@/locales/locale-provider"
+import { useSetLocale } from "@/locales/use-set-locale"
 import { useLocale, useMessages } from "@/locales/use-messages"
 
 export function LocaleMenu() {
   const messages = useMessages()
   const locale = useLocale()
-  const { setGuestLocale } = useGuestLocale()
+  const setLocale = useSetLocale()
 
   return (
     <DropdownMenu>
@@ -33,8 +33,8 @@ export function LocaleMenu() {
         <DropdownMenuRadioGroup
           value={locale}
           onValueChange={(value) => {
-            if (isLocale(value)) {
-              setGuestLocale(value)
+            if (isLocale(value) && value !== locale && !setLocale.isPending) {
+              setLocale.mutate(value)
             }
           }}
         >

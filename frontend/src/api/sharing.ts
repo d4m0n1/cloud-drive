@@ -87,6 +87,33 @@ export function deleteGrant(nodeId: string, grantId: string) {
   })
 }
 
+export type SharingOverview = {
+  links: {
+    nodeId: string
+    nodeName: string
+    nodeType: "FOLDER" | "FILE"
+    token: string
+    url: string
+    createdAt: string
+  }[]
+  grants: {
+    id: string
+    nodeId: string
+    nodeName: string
+    nodeType: "FOLDER" | "FILE"
+    granteeNickname: string | null
+    granteeEmail: string | null
+    createdAt: string
+    expiresAt: string | null
+  }[]
+}
+
+export const sharingOverviewQuery = queryOptions({
+  queryKey: ["sharing", "overview"],
+  queryFn: ({ signal }) => api<SharingOverview>("/api/v1/sharing", { signal }),
+  staleTime: 15_000,
+})
+
 export const sharedListQuery = queryOptions({
   queryKey: ["shared"],
   queryFn: ({ signal }) =>

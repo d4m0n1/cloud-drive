@@ -13,6 +13,7 @@ import com.d4m0n1.clouddrive.MailTestConfiguration.RecordingMailClient;
 import com.d4m0n1.clouddrive.TestcontainersConfiguration;
 import com.d4m0n1.clouddrive.auth.domain.EmailTokenType;
 import com.d4m0n1.clouddrive.auth.domain.User;
+import com.d4m0n1.clouddrive.auth.domain.UserLocale;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.SessionRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
@@ -245,6 +246,58 @@ class AccountSettingsIntegrationTest {
 
         assertThat(users.findByNicknameIgnoreCase("Damir")).isEmpty();
         assertThat(users.findByNicknameIgnoreCase("Damir2")).isPresent();
+    }
+
+    @Test
+    void changeLocaleUpdatesAccount() throws Exception {
+        Cookie session = register("damir@example.com", "Damir", "correct-horse")
+                .getResponse()
+                .getCookie("cd_session");
+
+        mockMvc.perform(patch("/api/v1/auth/locale")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "locale": "en" }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch("/api/v1/auth/locale")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "locale": "de" }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/api/v1/auth/locale")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "locale": "en" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locale").value("en"))
+                .andExpect(jsonPath("$.nickname").value("Damir"));
+
+        mockMvc.perform(get("/api/v1/auth/me").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locale").value("en"));
+
+        mockMvc.perform(patch("/api/v1/auth/locale")
+                        .with(csrf())
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "locale": "en" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locale").value("en"));
+
+        assertThat(users.findByNicknameIgnoreCase("Damir").orElseThrow().getLocale())
+                .isEqualTo(UserLocale.EN);
     }
 
     private Cookie login(String login, String password) throws Exception {

@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { ApiError, api } from "@/api/client"
+import type { Locale } from "@/locales/locale"
 
 export type CurrentUser = {
   id: string
@@ -49,6 +50,64 @@ export function resetPassword(body: { token: string; newPassword: string }) {
 
 export function resendConfirmation() {
   return api<void>("/api/v1/auth/resend-confirmation", { method: "POST" })
+}
+
+export function changeNickname(nickname: string) {
+  return api<CurrentUser>("/api/v1/auth/nickname", {
+    method: "PATCH",
+    body: { nickname },
+  })
+}
+
+export function changeEmail(newEmail: string) {
+  return api<void>("/api/v1/auth/change-email", {
+    method: "POST",
+    body: { newEmail },
+  })
+}
+
+export function changePassword(body: {
+  currentPassword: string
+  newPassword: string
+}) {
+  return api<void>("/api/v1/auth/change-password", { method: "POST", body })
+}
+
+export function deleteAccount(password: string) {
+  return api<void>("/api/v1/auth/delete-account", {
+    method: "POST",
+    body: { password },
+  })
+}
+
+export function changeLocale(locale: Locale) {
+  return api<CurrentUser>("/api/v1/auth/locale", {
+    method: "PATCH",
+    body: { locale },
+  })
+}
+
+export type DeviceSession = {
+  id: string
+  ip: string
+  userAgent: string
+  createdAt: string
+  lastSeenAt: string
+  current: boolean
+}
+
+export const sessionsQuery = queryOptions({
+  queryKey: ["auth", "sessions"],
+  queryFn: ({ signal }) =>
+    api<DeviceSession[]>("/api/v1/auth/sessions", { signal }),
+})
+
+export function revokeSession(id: string) {
+  return api<void>(`/api/v1/auth/sessions/${id}`, { method: "DELETE" })
+}
+
+export function logoutAll() {
+  return api<void>("/api/v1/auth/logout-all", { method: "POST" })
 }
 
 export type ConfirmationResult =
