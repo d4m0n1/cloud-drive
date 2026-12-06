@@ -3,7 +3,9 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter } from "react-router"
 
-import { ApiError } from "@/api/client"
+import { ApiError, NetworkError } from "@/api/client"
+import { AppErrorBoundary } from "@/components/app-error-boundary"
+import { ConnectionBanner } from "@/components/connection-banner"
 import { LoadingBar } from "@/components/loading-bar"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { ToasterProvider } from "@/components/toaster"
@@ -16,6 +18,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: (failureCount, error) => {
+        if (error instanceof NetworkError) {
+          return failureCount < 2
+        }
         if (
           error instanceof ApiError &&
           error.status >= 400 &&
@@ -40,8 +45,11 @@ createRoot(document.getElementById("root")!).render(
           <ToasterProvider>
             <LocaleSync />
             <LoadingBar />
+            <ConnectionBanner />
             <BrowserRouter>
-              <App />
+              <AppErrorBoundary>
+                <App />
+              </AppErrorBoundary>
             </BrowserRouter>
           </ToasterProvider>
         </LocaleProvider>

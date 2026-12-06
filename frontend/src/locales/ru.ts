@@ -201,6 +201,10 @@ export const ru = {
   couldNotLoadDevices: "Не удалось загрузить устройства",
   couldNotLoadAccess: "Не удалось загрузить доступы",
   deviceSignedOut: "Устройство отключено",
+  pageNotFound: "Страница не найдена",
+  somethingWentWrong: "Что-то пошло не так",
+  reloadPage: "Обновить страницу",
+  noConnection: "Нет соединения",
 }
 
 export type Messages = typeof ru

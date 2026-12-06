@@ -11,6 +11,7 @@ import { LoginPage } from "@/pages/login-page"
 import { PublicPage } from "@/pages/public-page"
 import { RegisterPage } from "@/pages/register-page"
 import { ResetPasswordPage } from "@/pages/reset-password-page"
+import { NotFoundPage } from "@/pages/not-found-page"
 import { SettingsPage } from "@/pages/settings-page"
 import { SharedPage } from "@/pages/shared-page"
 import { TrashPage } from "@/pages/trash-page"
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }
