@@ -58,9 +58,23 @@ class ObjectStorageIntegrationTest {
 
     @DynamicPropertySource
     static void registerStorageEndpoint(DynamicPropertyRegistry registry) {
-        registry.add(
-                "cloud-drive.storage.endpoint",
-                () -> "http://" + seaweedFs.getHost() + ":" + seaweedFs.getMappedPort(SEAWEED_S3_PORT));
+        registry.add("cloud-drive.storage.endpoint", ObjectStorageIntegrationTest::clientEndpoint);
+        registry.add("cloud-drive.storage.public-endpoint", ObjectStorageIntegrationTest::browserEndpoint);
+    }
+
+    private static String clientEndpoint() {
+        return endpoint(seaweedFs.getHost());
+    }
+
+    /** A second name for the published port, so the test can tell which endpoint was signed. */
+    private static String browserEndpoint() {
+        String host = seaweedFs.getHost();
+        String browserHost = "localhost".equals(host) ? "127.0.0.1" : "localhost";
+        return endpoint(browserHost);
+    }
+
+    private static String endpoint(String host) {
+        return "http://" + host + ":" + seaweedFs.getMappedPort(SEAWEED_S3_PORT);
     }
 
     @Autowired
@@ -78,6 +92,9 @@ class ObjectStorageIntegrationTest {
 
         URI uploadUrl = objectStorage.createUploadUrl(
                 key, "text/plain", payload.length, storageProperties.uploadUrlTtl());
+        URI browserEndpoint = URI.create(storageProperties.presignEndpoint());
+        assertThat(uploadUrl).hasHost(browserEndpoint.getHost()).hasPort(browserEndpoint.getPort());
+        assertThat(uploadUrl.getHost()).isNotEqualTo(URI.create(storageProperties.endpoint()).getHost());
 
         HttpResponse<Void> uploadResponse = httpClient.send(
                 HttpRequest.newBuilder(uploadUrl)
