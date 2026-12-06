@@ -151,6 +151,11 @@ public class User {
         this.updatedAt = Objects.requireNonNull(now);
     }
 
+    public void changeLocale(UserLocale locale, Instant now) {
+        this.locale = Objects.requireNonNull(locale);
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
     public void block(Instant until, String reason, Instant now) {
         this.blockedUntil = Objects.requireNonNull(until);
         this.blockReason = Objects.requireNonNull(reason);

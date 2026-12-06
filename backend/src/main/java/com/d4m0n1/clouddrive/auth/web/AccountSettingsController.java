@@ -71,6 +71,12 @@ public class AccountSettingsController {
         return settings.changeNickname(user.id(), request);
     }
 
+    @PatchMapping("/locale")
+    public UserResponse changeLocale(@Valid @RequestBody ChangeLocaleRequest request) {
+        UserPrincipal user = AuthSupport.requireUser();
+        return settings.changeLocale(user.id(), request);
+    }
+
     private static Optional<UUID> currentSessionId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null

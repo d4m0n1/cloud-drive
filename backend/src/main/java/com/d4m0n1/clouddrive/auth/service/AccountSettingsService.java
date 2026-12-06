@@ -3,10 +3,12 @@ package com.d4m0n1.clouddrive.auth.service;
 import com.d4m0n1.clouddrive.auth.domain.EmailToken;
 import com.d4m0n1.clouddrive.auth.domain.EmailTokenType;
 import com.d4m0n1.clouddrive.auth.domain.User;
+import com.d4m0n1.clouddrive.auth.domain.UserLocale;
 import com.d4m0n1.clouddrive.auth.repository.EmailBlacklistRepository;
 import com.d4m0n1.clouddrive.auth.repository.EmailTokenRepository;
 import com.d4m0n1.clouddrive.auth.repository.UserRepository;
 import com.d4m0n1.clouddrive.auth.web.ChangeEmailRequest;
+import com.d4m0n1.clouddrive.auth.web.ChangeLocaleRequest;
 import com.d4m0n1.clouddrive.auth.web.ChangeNicknameRequest;
 import com.d4m0n1.clouddrive.auth.web.ChangePasswordRequest;
 import com.d4m0n1.clouddrive.auth.web.DeleteAccountRequest;
@@ -236,6 +238,16 @@ public class AccountSettingsService {
         }
         catch (DataIntegrityViolationException ex) {
             throw new ApiException(HttpStatus.CONFLICT, "Nickname is already taken");
+        }
+        return UserResponse.from(user);
+    }
+
+    @Transactional
+    public UserResponse changeLocale(UUID userId, ChangeLocaleRequest request) {
+        User user = requireUser(userId);
+        UserLocale locale = UserLocale.fromCode(request.locale());
+        if (user.getLocale() != locale) {
+            user.changeLocale(locale, Instant.now());
         }
         return UserResponse.from(user);
     }
