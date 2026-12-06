@@ -202,4 +202,8 @@ export const en = {
   couldNotLoadDevices: "Could not load devices",
   couldNotLoadAccess: "Could not load access",
   deviceSignedOut: "Device signed out",
+  pageNotFound: "Page not found",
+  somethingWentWrong: "Something went wrong",
+  reloadPage: "Reload page",
+  noConnection: "No connection",
 } satisfies Messages

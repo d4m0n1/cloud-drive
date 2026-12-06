@@ -1,3 +1,5 @@
+import { markConnected, markDisconnected } from "@/lib/connection"
+
 const CSRF_COOKIE = "XSRF-TOKEN"
 const CSRF_HEADER = "X-XSRF-TOKEN"
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"])
@@ -10,6 +12,13 @@ export type ProblemDetail = {
   instance?: string
   blockedUntil?: string
   blockReason?: string | null
+}
+
+export class NetworkError extends Error {
+  constructor() {
+    super("No connection")
+    this.name = "NetworkError"
+  }
 }
 
 export class ApiError extends Error {
@@ -62,13 +71,26 @@ export async function api<T>(
     }
   }
 
-  const response = await fetch(path, {
-    ...init,
-    method,
-    headers,
-    body,
-    credentials: "include",
-  })
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      method,
+      headers,
+      body,
+      credentials: "include",
+    })
+  } catch {
+    markDisconnected()
+    throw new NetworkError()
+  }
+
+  if (!serverResponded(response)) {
+    markDisconnected()
+    throw new NetworkError()
+  }
+
+  markConnected()
   const payload = await readPayload(response)
   if (!response.ok) {
     const problem = isProblemDetail(payload)
@@ -87,6 +109,21 @@ export async function api<T>(
   }
 
   return payload as T
+}
+
+function serverResponded(response: Response) {
+  if (
+    response.status === 502 ||
+    response.status === 503 ||
+    response.status === 504
+  ) {
+    return false
+  }
+  if (response.status < 500) {
+    return true
+  }
+  const type = response.headers.get("content-type") ?? ""
+  return type.includes("json")
 }
 
 function encodeBody(
